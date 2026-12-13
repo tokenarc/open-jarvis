@@ -205,7 +205,9 @@ class AppBuilderMode(private val context: Context) {
             permissions = json.optJSONArray("permissions")?.let { arr ->
                 (0 until arr.length()).map { arr.getString(it) }
             } ?: emptyList(),
-            complexity = Complexity.valueOf(json.optString("complexity", "SIMPLE"))
+            complexity = runCatching {
+                Complexity.valueOf(json.optString("complexity", "SIMPLE"))
+            }.getOrDefault(Complexity.SIMPLE)
         )
     }
     
@@ -215,7 +217,7 @@ class AppBuilderMode(private val context: Context) {
     )
     
     enum class FileType {
-        GRADLE, GRADLE_APP, MANIFEST, KOTLIN, XML, PROPERTIES, MARKDOWN
+        GRADLE, GRADLE_APP, MANIFEST, KOTLIN, XML, PROPERTIES, PROGUARD, MARKDOWN
     }
 }
 
@@ -228,7 +230,7 @@ data class AppSpec(
     val screens: List<ScreenSpec>,
     val entities: List<EntitySpec>,
     val permissions: List<String>,
-    val complexity: AppBuilderMode.Complexity
+    val complexity: Complexity
 )
 
 data class ScreenSpec(

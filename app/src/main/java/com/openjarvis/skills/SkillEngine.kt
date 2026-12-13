@@ -39,14 +39,17 @@ class SkillEngine(private val context: Context) {
     }
     
     private fun copyBuiltinSkillsIfNeeded() {
-        val builtinDir = File(context.assets, "skills")
-        if (!builtinDir.exists()) return
-        
-        builtinDir.listFiles()?.forEach { assetFile ->
-            val destFile = File(skillsDir, assetFile.name)
+        val assetNames = try {
+            context.assets.list("skills") ?: emptyArray()
+        } catch (e: Exception) {
+            emptyArray()
+        }
+
+        assetNames.forEach { assetName ->
+            val destFile = File(skillsDir, assetName)
             if (!destFile.exists()) {
                 try {
-                    context.assets.open("skills/${assetFile.name}").use { input ->
+                    context.assets.open("skills/$assetName").use { input ->
                         destFile.outputStream().use { output ->
                             input.copyTo(output)
                         }
@@ -79,10 +82,10 @@ class SkillEngine(private val context: Context) {
                 val obj = arr.getJSONObject(i)
                 Action(
                     action = obj.getString("action"),
-                    packageName = obj.optString("package", null),
-                    label = obj.optString("label", null),
-                    text = obj.optString("text", null),
-                    value = obj.optString("value", null)
+                    packageName = obj.optString("package", "").takeIf { it.isNotBlank() },
+                    label = obj.optString("label", "").takeIf { it.isNotBlank() },
+                    text = obj.optString("text", "").takeIf { it.isNotBlank() },
+                    value = obj.optString("value", "").takeIf { it.isNotBlank() }
                 )
             }
         }
@@ -226,7 +229,9 @@ Actions: [$actionsJson]
             llmHint = "Custom action sequence",
             actionTemplate = actions,
             successVerification = "Task completed",
-            tags = listOf("generated", "custom")
+            tags = listOf("generated", "custom"),
+            usageCount = 0,
+            successRate = 1.0f
         )
     }
     

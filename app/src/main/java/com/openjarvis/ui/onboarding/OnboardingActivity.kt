@@ -1,58 +1,68 @@
 package com.openjarvis.ui.onboarding
 
 import android.content.Context
-import android.content.Intent
-import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.animation.*
-import androidx.compose.foundation.*
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.lifecycleScope
+import com.openjarvis.R
+import com.openjarvis.ui.theme.OpenJarvisTheme
 import com.openjarvis.ui.theme.VoidColor
+import com.openjarvis.util.LocaleHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class OnboardingActivity : ComponentActivity() {
-    
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+        enableEdgeToEdge()
+
         if (isOnboardingComplete()) {
             finish()
             return
         }
-        
-        setContent { OnboardingScreen(onComplete = { finish() }) }
+
+        val isRtl = LocaleHelper.isRtl(this)
+        setContent {
+            OpenJarvisTheme(isRtl = isRtl) {
+                OnboardingScreen(onComplete = { finish() })
+            }
+        }
     }
-    
+
     private fun isOnboardingComplete(): Boolean {
         val prefs = getSharedPreferences("jarvis_prefs", Context.MODE_PRIVATE)
         return prefs.getBoolean("onboarding_complete", false)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OnboardingScreen(onComplete: () -> Unit) {
     var currentScreen by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
-    
+
     Scaffold(
         containerColor = VoidColor.Void950
     ) { padding ->
@@ -64,50 +74,34 @@ fun OnboardingScreen(onComplete: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             when (currentScreen) {
-                0 -> WelcomeScreen(
-                    onGetStarted = { currentScreen = 1 }
-                )
-                1 -> PermissionsScreen(
-                    onBack = { currentScreen = 0 },
-                    onContinue = { currentScreen = 2 }
-                )
-                2 -> ProviderScreen(
-                    onBack = { currentScreen = 1 },
-                    onContinue = { currentScreen = 3 },
-                    onSkip = { currentScreen = 3 }
-                )
+                0 -> WelcomeScreen(onGetStarted = { currentScreen = 1 })
+                1 -> PermissionsScreen(onContinue = { currentScreen = 2 })
+                2 -> ProviderScreen(onContinue = { currentScreen = 3 })
                 3 -> TryItScreen(
-                    onBack = { currentScreen = 2 },
                     onSuccess = {
                         completeOnboarding(context)
                         onComplete()
                     }
                 )
-                4 -> ReadyScreen(onStart = {
-                    completeOnboarding(context)
-                    onComplete()
-                })
+                else -> ReadyScreen(
+                    onStart = {
+                        completeOnboarding(context)
+                        onComplete()
+                    }
+                )
             }
-            
+
             if (currentScreen in 1..3) {
-                Spacer(modifier = Modifier.weight(1f))
-                
+                Spacer(modifier = Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (currentScreen > 0 && currentScreen < 4) {
-                        TextButton(onClick = { currentScreen-- }) {
-                            Text("Back", color = VoidColor.TextDisabled)
-                        }
-                    } else {
-                        Spacer(modifier = Modifier.width(1.dp))
+                    TextButton(onClick = { currentScreen-- }) {
+                        Text(stringResource(R.string.onboarding_back), color = VoidColor.TextDisabled)
                     }
-                    
-                    if (currentScreen < 4) {
-                        TextButton(onClick = { currentScreen++ }) {
-                            Text("Skip", color = VoidColor.TextDisabled)
-                        }
+                    TextButton(onClick = { currentScreen++ }) {
+                        Text(stringResource(R.string.onboarding_skip), color = VoidColor.TextDisabled)
                     }
                 }
             }
@@ -123,83 +117,90 @@ private fun WelcomeScreen(onGetStarted: () -> Unit) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "OPEN\nJARVIS",
-            fontSize = 48.sp,
+            text = stringResource(R.string.onboarding_welcome_title),
+            fontSize = 36.sp,
             fontWeight = FontWeight.Bold,
-            color = VoidColor.Violet,
-            textAlign = TextAlign.Center,
-            lineHeight = 52.sp
+            color = VoidColor.Blue,
+            textAlign = TextAlign.Center
         )
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         Text(
-            text = "Your AI. Your Phone.\nYour Control.",
+            text = stringResource(R.string.onboarding_welcome_subtitle),
             fontSize = 20.sp,
             color = VoidColor.TextPrimary,
             textAlign = TextAlign.Center
         )
-        
-        Spacer(modifier = Modifier.height(16.dp))
-        
+
+        Spacer(modifier = Modifier.height(12.dp))
+
         Text(
-            text = "Give Jarvis a prompt.\nIt handles everything.",
+            text = stringResource(R.string.onboarding_welcome_body),
             fontSize = 14.sp,
-            color = VoidColor.TextDisabled,
+            color = VoidColor.TextSecondary,
             textAlign = TextAlign.Center
         )
-        
-        Spacer(modifier = Modifier.height(64.dp))
-        
+
+        Spacer(modifier = Modifier.height(48.dp))
+
         Button(
             onClick = onGetStarted,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = VoidColor.Violet
-            ),
-            shape = RoundedCornerShape(12.dp)
+            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Blue),
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("onboarding_get_started")
         ) {
             Text(
-                text = "Get Started",
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp)
+                text = stringResource(R.string.onboarding_get_started),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
             )
         }
     }
 }
 
 @Composable
-private fun PermissionsScreen(onBack: () -> Unit, onContinue: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
+private fun ColumnScope.PermissionsScreen(onContinue: () -> Unit) {
+    Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Text(
-            text = "Permissions",
+            text = stringResource(R.string.permission_required),
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = VoidColor.TextPrimary
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         Text(
-            text = "Jarvis needs a few permissions to control your device",
+            text = stringResource(R.string.permissions_explained),
             fontSize = 14.sp,
-            color = VoidColor.TextDisabled
+            color = VoidColor.TextSecondary
         )
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
-        PermissionRow("Accessibility Service", "Required to tap, type, and control apps")
-        PermissionRow("Overlay Permission", "Required to show the floating control pill")
-        PermissionRow("Notification Access", "Required to read and reply to messages")
-        
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        PermissionRow(
+            stringResource(R.string.enable_accessibility),
+            stringResource(R.string.accessibility_description)
+        )
+        PermissionRow(
+            stringResource(R.string.enable_microphone),
+            stringResource(R.string.mic_permission_rationale)
+        )
+        PermissionRow(
+            stringResource(R.string.enable_overlay),
+            stringResource(R.string.voice_assistant_sub)
+        )
+
         Spacer(modifier = Modifier.weight(1f))
-        
+
         Button(
             onClick = onContinue,
-            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Violet),
-            modifier = Modifier.fillMaxWidth()
+            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Blue),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
-            Text("Continue")
+            Text(stringResource(R.string.onboarding_continue))
         }
     }
 }
@@ -209,7 +210,7 @@ private fun PermissionRow(title: String, subtitle: String) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         colors = CardDefaults.cardColors(containerColor = VoidColor.Void800)
     ) {
         Row(
@@ -219,66 +220,64 @@ private fun PermissionRow(title: String, subtitle: String) {
             Icon(
                 Icons.Default.CheckCircle,
                 contentDescription = null,
-                tint = VoidColor.Violet,
+                tint = VoidColor.Cyan,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.width(16.dp))
             Column {
                 Text(title, fontWeight = FontWeight.Medium, color = VoidColor.TextPrimary)
-                Text(subtitle, fontSize = 12.sp, color = VoidColor.TextDisabled)
+                Text(subtitle, fontSize = 12.sp, color = VoidColor.TextSecondary)
             }
         }
     }
 }
 
 @Composable
-private fun ProviderScreen(onBack: () -> Unit, onContinue: () -> Unit, onSkip: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
+private fun ColumnScope.ProviderScreen(onContinue: () -> Unit) {
+    Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Text(
-            text = "Choose Your AI",
-            fontSize = 24.sp,
+            text = stringResource(R.string.section_ai_provider),
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = VoidColor.TextPrimary
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         Text(
-            text = "Connect an AI brain",
+            text = stringResource(R.string.backend_help),
             fontSize = 14.sp,
-            color = VoidColor.TextDisabled
+            color = VoidColor.TextSecondary
         )
-        
+
         Spacer(modifier = Modifier.height(24.dp))
-        
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ProviderCard("Groq", "Free · Fast", Modifier.weight(1f))
-            ProviderCard("Gemini", "Free tier", Modifier.weight(1f))
+            ProviderCard("Backend Proxy", "Fish Audio + LLM", Modifier.weight(1f))
+            ProviderCard("Groq", "Fast Cloud", Modifier.weight(1f))
         }
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            ProviderCard("OpenRouter", "Free models", Modifier.weight(1f))
+            ProviderCard("Gemini", "Multilingual", Modifier.weight(1f))
             ProviderCard("Local", "Offline", Modifier.weight(1f))
         }
-        
+
         Spacer(modifier = Modifier.weight(1f))
-        
+
         Button(
             onClick = onContinue,
-            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Violet),
-            modifier = Modifier.fillMaxWidth()
+            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Blue),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
         ) {
-            Text("Continue")
+            Text(stringResource(R.string.onboarding_continue))
         }
     }
 }
@@ -301,76 +300,74 @@ private fun ProviderCard(name: String, subtitle: String, modifier: Modifier = Mo
 }
 
 @Composable
-private fun TryItScreen(onBack: () -> Unit, onSuccess: () -> Unit) {
-    var command by remember { mutableStateOf("Open Chrome and search for weather") }
+private fun ColumnScope.TryItScreen(onSuccess: () -> Unit) {
+    var command by remember { mutableStateOf("") }
     var isRunning by remember { mutableStateOf(false) }
-    
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
+    val coroutineScope = rememberCoroutineScope()
+    val sampleStarter = stringResource(R.string.starter_1)
+
+    LaunchedEffect(sampleStarter) {
+        if (command.isEmpty()) command = sampleStarter
+    }
+
+    Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
         Text(
-            text = "Try It",
-            fontSize = 24.sp,
+            text = stringResource(R.string.conversation_empty_title),
+            fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             color = VoidColor.TextPrimary
         )
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Text(
-            text = "Let's try your first prompt",
-            fontSize = 14.sp,
-            color = VoidColor.TextDisabled
-        )
-        
-        Spacer(modifier = Modifier.height(24.dp))
-        
+
+        Spacer(modifier = Modifier.height(16.dp))
+
         OutlinedTextField(
             value = command,
             onValueChange = { command = it },
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = VoidColor.Violet,
+                focusedBorderColor = VoidColor.Blue,
                 unfocusedBorderColor = VoidColor.BorderSubtle
             ),
-            placeholder = { Text("Type your command...") }
+            placeholder = { Text(stringResource(R.string.command_hint)) }
         )
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(VoidColor.Void900, RoundedCornerShape(12.dp)),
+                .background(VoidColor.Void900, RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
             if (isRunning) {
-                CircularProgressIndicator(color = VoidColor.Violet)
+                CircularProgressIndicator(color = VoidColor.Blue)
             } else {
                 Text(
-                    "Press Run to execute",
-                    color = VoidColor.TextDisabled
+                    stringResource(R.string.conversation_empty_subtitle),
+                    color = VoidColor.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(16.dp)
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         Button(
             onClick = {
                 isRunning = true
-                lifecycleScope.launch {
-                    delay(2000)
+                coroutineScope.launch {
+                    delay(400)
                     isRunning = false
                     onSuccess()
                 }
             },
-            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Violet),
-            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Blue),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             enabled = !isRunning
         ) {
-            Text(if (isRunning) "Running..." else "Run This")
+            Text(stringResource(R.string.onboarding_start))
         }
     }
 }
@@ -385,37 +382,30 @@ private fun ReadyScreen(onStart: () -> Unit) {
         Icon(
             Icons.Default.CheckCircle,
             contentDescription = null,
-            tint = VoidColor.Violet,
+            tint = VoidColor.Blue,
             modifier = Modifier.size(64.dp)
         )
-        
+
         Spacer(modifier = Modifier.height(24.dp))
-        
+
         Text(
-            text = "You're Ready",
+            text = stringResource(R.string.jarvis_active),
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = VoidColor.TextPrimary
         )
-        
-        Spacer(modifier = Modifier.height(8.dp))
-        
-        Text(
-            text = "Jarvis is ready to help you",
-            fontSize = 14.sp,
-            color = VoidColor.TextDisabled
-        )
-        
-        Spacer(modifier = Modifier.height(32.dp))
-        
+
+        Spacer(modifier = Modifier.height(24.dp))
+
         Button(
             onClick = onStart,
-            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Violet),
-            shape = RoundedCornerShape(12.dp)
+            colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Blue),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.heightIn(min = 48.dp)
         ) {
             Text(
-                text = "Start Using Jarvis",
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp)
+                text = stringResource(R.string.onboarding_start),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
             )
         }
     }

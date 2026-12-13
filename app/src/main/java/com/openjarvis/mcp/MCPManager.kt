@@ -1,9 +1,8 @@
 package com.openjarvis.mcp
 
 import android.content.Context
-import androidx.security.crypto.EncryptedSharedPreferences
-import androidx.security.crypto.MasterKey
 import com.openjarvis.llm.HttpClient
+import com.openjarvis.util.SecurePrefsHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -12,17 +11,7 @@ import java.util.UUID
 
 class MCPManager(private val context: Context) {
     
-    private val masterKey = MasterKey.Builder(context)
-        .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-        .build()
-    
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "mcp_servers_prefs",
-        masterKey,
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-    )
+    private val prefs = SecurePrefsHelper.get(context, "mcp_servers_prefs")
     
     private val clients = mutableMapOf<String, MCPClient>()
     
@@ -82,7 +71,7 @@ class MCPManager(private val context: Context) {
                     id = obj.getString("id"),
                     name = obj.getString("name"),
                     url = obj.getString("url"),
-                    apiKey = obj.optString("apiKey", null),
+                    apiKey = obj.optString("apiKey", "").takeIf { it.isNotBlank() },
                     enabled = obj.optBoolean("enabled", true)
                 )
             }

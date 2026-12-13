@@ -5,6 +5,7 @@ import com.openjarvis.graphify.GraphifyRepository
 import com.openjarvis.llm.LLMProvider
 import com.openjarvis.llm.UniversalAdapter
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.json.JSONException
 
 class ProviderFallbackChain(private val context: Context) {
     
@@ -15,7 +16,7 @@ class ProviderFallbackChain(private val context: Context) {
     private val prefs = context.getSharedPreferences("jarvis_prefs", Context.MODE_PRIVATE)
     
     private val fallbackOrder: List<String>
-        get() = prefs.getString("fallback_order", "Groq,Google Gemini,OpenRouter,Anthropic Claude,OpenAI")
+        get() = prefs.getString("fallback_order", "Open Jarvis Backend,Groq,Google Gemini,OpenRouter,Anthropic Claude,OpenAI")
             ?.split(",") ?: emptyList()
     
     suspend fun completeWithFallback(system: String, user: String): Result<String> {
@@ -32,7 +33,7 @@ class ProviderFallbackChain(private val context: Context) {
         for ((provider, name) in providers) {
             if (isInCooldown(name)) continue
             
-            val result = runCatching { provider.complete(system, user) }
+            val result = runCatching { provider.complete(system, user).getOrThrow() }
             
             if (result.isSuccess) {
                 return result
@@ -56,7 +57,7 @@ class ProviderFallbackChain(private val context: Context) {
     }
     
     private fun getProvider(name: String, adapter: UniversalAdapter): LLMProvider {
-        return adapter.getActiveProvider()
+        return adapter.getProviderByName(name)
     }
     
     private fun isInCooldown(name: String): Boolean {

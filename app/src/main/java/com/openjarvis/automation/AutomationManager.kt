@@ -19,39 +19,39 @@ class AutomationManager(private val context: Context) {
     val automationsFlow: StateFlow<List<Automation>> = _automationsFlow
     
     suspend fun loadAutomations() {
-        _automationsFlow.value = dao.getAll()
+        _automationsFlow.value = dao.getAll().map { it.toDomain() }
     }
     
     suspend fun createAutomation(automation: Automation): String = withContext(Dispatchers.IO) {
-        dao.insert(automation)
+        dao.insert(automation.toEntity())
         
         scheduleAutomation(automation)
         
-        _automationsFlow.value = dao.getAll()
+        _automationsFlow.value = dao.getAll().map { it.toDomain() }
         automation.id
     }
     
     suspend fun updateAutomation(automation: Automation) = withContext(Dispatchers.IO) {
-        dao.update(automation)
+        dao.update(automation.toEntity())
         cancelAutomation(automation.id)
         
         if (automation.enabled) {
             scheduleAutomation(automation)
         }
         
-        _automationsFlow.value = dao.getAll()
+        _automationsFlow.value = dao.getAll().map { it.toDomain() }
     }
     
     suspend fun deleteAutomation(id: String) = withContext(Dispatchers.IO) {
         cancelAutomation(id)
         dao.delete(id)
-        _automationsFlow.value = dao.getAll()
+        _automationsFlow.value = dao.getAll().map { it.toDomain() }
     }
     
     suspend fun toggleAutomation(id: String, enabled: Boolean) = withContext(Dispatchers.IO) {
-        val automation = dao.getById(id) ?: return@withContext
+        val automation = dao.getById(id)?.toDomain() ?: return@withContext
         val updated = automation.copy(enabled = enabled)
-        dao.update(updated)
+        dao.update(updated.toEntity())
         
         if (enabled) {
             scheduleAutomation(updated)
@@ -59,15 +59,15 @@ class AutomationManager(private val context: Context) {
             cancelAutomation(id)
         }
         
-        _automationsFlow.value = dao.getAll()
+        _automationsFlow.value = dao.getAll().map { it.toDomain() }
     }
     
     suspend fun runNow(id: String) = withContext(Dispatchers.IO) {
-        val automation = dao.getById(id) ?: return@withContext
+        val automation = dao.getById(id)?.toDomain() ?: return@withContext
         executeAutomation(automation)
     }
     
-    private suspend fun scheduleAutomation(automation: Automation) {
+    private fun scheduleAutomation(automation: Automation) {
         val constraints = Constraints.Builder()
             .setRequiresBatteryNotLow(false)
             .build()
@@ -77,9 +77,10 @@ class AutomationManager(private val context: Context) {
             "automation_command" to automation.command
         )
         
-        val request = when (val schedule = automation.schedule) {
+        val workManager = WorkManager.getInstance(context)
+        when (val schedule = automation.schedule) {
             is AutomationSchedule.Daily -> {
-                PeriodicWorkRequestBuilder<AutomationWorker>(
+                val request = PeriodicWorkRequestBuilder<AutomationWorker>(
                     24, TimeUnit.HOURS,
                     15, TimeUnit.MINUTES
                 )
@@ -88,9 +89,10 @@ class AutomationManager(private val context: Context) {
                     .setInitialDelay(calculateDelay(schedule.hour, schedule.minute), TimeUnit.MILLISECONDS)
                     .addTag(automation.id)
                     .build()
+                workManager.enqueueUniquePeriodicWork(automation.id, ExistingPeriodicWorkPolicy.UPDATE, request)
             }
             is AutomationSchedule.Weekly -> {
-                PeriodicWorkRequestBuilder<AutomationWorker>(
+                val request = PeriodicWorkRequestBuilder<AutomationWorker>(
                     7, TimeUnit.DAYS,
                     15, TimeUnit.MINUTES
                 )
@@ -99,32 +101,33 @@ class AutomationManager(private val context: Context) {
                     .setInitialDelay(calculateWeeklyDelay(schedule.dayOfWeek, schedule.hour, schedule.minute), TimeUnit.MILLISECONDS)
                     .addTag(automation.id)
                     .build()
+                workManager.enqueueUniquePeriodicWork(automation.id, ExistingPeriodicWorkPolicy.UPDATE, request)
             }
             is AutomationSchedule.Interval -> {
-                PeriodicWorkRequestBuilder<AutomationWorker>(
-                    schedule.intervalMs, TimeUnit.MILLISECONDS,
-                    1, TimeUnit.MINUTES
+                val intervalMinutes = (schedule.intervalMs / 60_000L).coerceAtLeast(15L)
+                val request = PeriodicWorkRequestBuilder<AutomationWorker>(
+                    intervalMinutes, TimeUnit.MINUTES,
+                    5, TimeUnit.MINUTES
                 )
                     .setConstraints(constraints)
                     .setInputData(inputData)
                     .addTag(automation.id)
                     .build()
+                workManager.enqueueUniquePeriodicWork(automation.id, ExistingPeriodicWorkPolicy.UPDATE, request)
             }
             is AutomationSchedule.Once -> {
                 val delay = schedule.atMs - System.currentTimeMillis()
                 if (delay <= 0) return
                 
-                OneTimeWorkRequestBuilder<AutomationWorker>()
+                val request = OneTimeWorkRequestBuilder<AutomationWorker>()
                     .setConstraints(constraints)
                     .setInputData(inputData)
                     .setInitialDelay(delay, TimeUnit.MILLISECONDS)
                     .addTag(automation.id)
                     .build()
+                workManager.enqueueUniqueWork(automation.id, ExistingWorkPolicy.REPLACE, request)
             }
         }
-        
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(automation.id, ExistingWorkPolicy.REPLACE, request)
     }
     
     private fun cancelAutomation(id: String) {
@@ -143,7 +146,7 @@ class AutomationManager(private val context: Context) {
             lastResult = result,
             runCount = automation.runCount + 1
         )
-        dao.update(updated)
+        dao.update(updated.toEntity())
     }
     
     private fun calculateDelay(targetHour: Int, targetMinute: Int): Long {

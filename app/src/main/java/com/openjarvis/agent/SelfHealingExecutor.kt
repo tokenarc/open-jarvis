@@ -10,7 +10,7 @@ class SelfHealingExecutor(private val context: Context) {
     
     private val screenReader = ScreenReader(context)
     private val graphifyRepo = GraphifyRepository(context)
-    private val llm = UniversalAdapter.getModelManager(context)
+    private val llm = UniversalAdapter(context)
     
     private val maxAttempts = 3
     private val baseDelayMs = 1000L
@@ -23,7 +23,7 @@ class SelfHealingExecutor(private val context: Context) {
         
         val result = tryExecuteAction(action, context)
         
-        if (result.success) return result
+        if (result is ActionResult.Success) return result
         
         if (attempt >= maxAttempts) {
             return ActionResult.Failed("Could not complete after $maxAttempts attempts")
@@ -34,7 +34,7 @@ class SelfHealingExecutor(private val context: Context) {
         val healingPrompt = buildHealingPrompt(action, context, currentScreen, attempt)
         
         val alternativeResponse = try {
-            llm.complete(healingPrompt.first, healingPrompt.second)
+            llm.complete(healingPrompt.first, healingPrompt.second).getOrNull()
         } catch (e: Exception) {
             null
         }
@@ -57,12 +57,14 @@ class SelfHealingExecutor(private val context: Context) {
             
             when (action.action) {
                 Action.TAP -> {
-                    val tapped = service?.tapByText(action.text ?: "")
-                    ActionResult.Success(if (tapped) "tapped ${action.text}" else "tap failed")
+                    val tapped = service?.tapByText(action.text ?: "") == true
+                    if (tapped) ActionResult.Success("tapped ${action.text}")
+                    else ActionResult.Failed("tap failed")
                 }
                 Action.TYPE -> {
-                    val typed = service?.typeText(action.value ?: "")
-                    ActionResult.Success(if (typed) "typed ${action.value}" else "type failed")
+                    val typed = service?.typeText(action.value ?: "") == true
+                    if (typed) ActionResult.Success("typed ${action.value}")
+                    else ActionResult.Failed("type failed")
                 }
                 Action.OPEN_APP -> {
                     service?.openAppByPackage(action.packageName ?: "")
@@ -106,9 +108,9 @@ Give me one alternative action that might work.
             val json = org.json.JSONObject(llmResponse.trim())
             Action(
                 action = json.getString("action"),
-                text = json.optString("text", null),
-                value = json.optString("value", null),
-                packageName = json.optString("package", null)
+                text = json.optString("text", "").takeIf { it.isNotBlank() },
+                value = json.optString("value", "").takeIf { it.isNotBlank() },
+                packageName = json.optString("package", "").takeIf { it.isNotBlank() }
             )
         } catch (e: Exception) {
             null
