@@ -13,14 +13,23 @@ import kotlin.coroutines.resumeWithException
 
 class VisionModule(private val context: Context) {
 
-    private val recognizer: TextRecognizer = TextRecognition.getClient(
-        TextRecognizerOptions.DEFAULT_OPTIONS
-    )
+    private val recognizer: TextRecognizer? by lazy {
+        runCatching {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        }.onFailure { e ->
+            Log.w(TAG, "ML Kit TextRecognizer unavailable", e)
+        }.getOrNull()
+    }
 
     suspend fun extractText(bitmap: Bitmap): String = suspendCancellableCoroutine { continuation ->
+        val client = recognizer
+        if (client == null) {
+            continuation.resume("")
+            return@suspendCancellableCoroutine
+        }
         val image = InputImage.fromBitmap(bitmap, 0)
         
-        recognizer.process(image)
+        client.process(image)
             .addOnSuccessListener { visionText ->
                 val extractedText = visionText.text
                 if (extractedText.isNotBlank()) {
@@ -36,21 +45,26 @@ class VisionModule(private val context: Context) {
     }
 
     suspend fun extractStructured(bitmap: Bitmap): ScreenOCR = suspendCancellableCoroutine { continuation ->
+        val client = recognizer
+        if (client == null) {
+            continuation.resume(ScreenOCR("", emptyList()))
+            return@suspendCancellableCoroutine
+        }
         val image = InputImage.fromBitmap(bitmap, 0)
         
-        recognizer.process(image)
+        client.process(image)
             .addOnSuccessListener { visionText ->
                 val blocks = visionText.textBlocks.map { block ->
                     OCRBlock(
                         text = block.text,
-                        confidence = block.confidence,
+                        confidence = 1.0f,
                         boundingBox = block.boundingBox?.let { rect ->
                             BoundingBox(rect.left, rect.top, rect.right, rect.bottom)
                         },
                         lines = block.lines.map { line ->
                             OCRLine(
                                 text = line.text,
-                                confidence = line.confidence,
+                                confidence = 1.0f,
                                 boundingBox = line.boundingBox?.let { rect ->
                                     BoundingBox(rect.left, rect.top, rect.right, rect.bottom)
                                 }
@@ -70,7 +84,7 @@ class VisionModule(private val context: Context) {
     }
 
     fun release() {
-        recognizer.close()
+        runCatching { recognizer?.close() }
     }
 
     data class ScreenOCR(

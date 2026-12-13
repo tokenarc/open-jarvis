@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">أوبن جارفيس</string>
+    <string name="app_tagline">مساعدك الشخصي الذكي باللهجة المصرية</string>
+    <string name="app_badge">مساعد ذكاء اصطناعي مصري</string>
+    <string name="accessibility_description">يستخدم أوبن جارفيس خدمة إمكانية الوصول لقراءة عناصر الشاشة الظاهرة وتنفيذ الخطوات اللي تطلبها بأمان.</string>
+    <string name="accessibility_service_label">أوبن جارفيس</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_name">مساعد جارفيس</string>
+    <string name="notification_channel_description">إشعار يوضح إن جارفيس شغال وجاهز لأوامرك</string>
+    <string name="notification_title">أوبن جارفيس شغال</string>
+    <string name="notification_text">اضغط لفتح المساعد الصوتي العربي</string>
+
+    <!-- Permissions -->
+    <string name="permission_required">إعداد الصلاحيات</string>
+    <string name="enable_accessibility">تفعيل خدمة إمكانية الوصول</string>
+    <string name="enable_overlay">تفعيل الظهور فوق التطبيقات</string>
+    <string name="enable_microphone">منح صلاحية الميكروفون</string>
+    <string name="enable_notifications">تفعيل قراءة الإشعارات</string>
+    <string name="grant_permissions">تفعيل الصلاحيات</string>
+    <string name="permissions_explained">أوبن جارفيس بيحتاج إمكانية الوصول للتحكم في التطبيقات لما تطلب، والظهور فوق التطبيقات للنافذة العائمة، والميكروفون عشان يسمعك بالعربي والإنجليزي.</string>
+    <string name="continue_to_assistant">ادخل للمساعد دلوقتي</string>
+    <string name="mic_permission_rationale">محتاجين صلاحية الميكروفون عشان جارفيس يقدر يسمع كلامك بالمصري أو الإنجليزي.</string>
+    <string name="mic_permission_denied">تم رفض صلاحية الميكروفون. تقدر تكتب أو تفعّلها من الإعدادات.</string>
+    <string name="permission_granted">مفعّلة</string>
+    <string name="permission_tap_to_enable">مش مفعّلة · اضغط لفتح الإعدادات</string>
+
+    <!-- Navigation & Status -->
+    <string name="nav_assistant">المساعد</string>
+    <string name="nav_memory">الذاكرة</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="jarvis_active">جارفيس شغال</string>
+    <string name="system_active">النظام جاهز</string>
+    <string name="accessibility_on">التحكم جاهز</string>
+    <string name="accessibility_off">التحكم متوقف</string>
+    <string name="status_connected">الذكاء متصل</string>
+    <string name="status_unconfigured">اضبط السيرفر/المزود</string>
+    <string name="tts_fish_active">Fish Audio</string>
+    <string name="tts_android_fallback">صوت الأندرويد البديل</string>
+    <string name="start_floating_pill">النافذة العائمة</string>
+
+    <!-- Conversation & Voice UI -->
+    <string name="conversation_empty_title">أهلاً بيك! أساعدك في إيه النهارده؟</string>
+    <string name="conversation_empty_subtitle">اتكلم بالمصري أو الإنجليزي، أو اختار جملة سريعة تحت.</string>
+    <string name="voice_listening">بسمعك دلوقتي…</string>
+    <string name="voice_processing">بفكر وبجهّز الرد…</string>
+    <string name="voice_speaking">بتكلم (%1$s)…</string>
+    <string name="voice_ready_edit">النص اللي سمعته — تقدر تعدله أو تبعته:</string>
+    <string name="voice_hold_to_talk">دوس مطول واتكلم</string>
+    <string name="voice_tap_to_talk">دوس واتكلم</string>
+    <string name="voice_tap_to_stop">دوس للإيقاف</string>
+    <string name="stop_speaking">وقف الكلام</string>
+    <string name="command_hint">اسأل أو اطلب أي حاجة بالمصري…</string>
+    <string name="send">ابعت</string>
+    <string name="clear">مسح</string>
+    <string name="confirm_action_title">تأكيد قبل التنفيذ</string>
+    <string name="confirm_execute">تأكيد وتنفيذ</string>
+    <string name="cancel">إلغاء</string>
+    <string name="starter_1">صباح الخير يا جارفيس، تقدر تساعدني في إيه النهارده؟</string>
+    <string name="starter_2">افتح يوتيوب وابحث عن بودكاست مصري</string>
+    <string name="starter_3">لخّصلي الكلام اللي ظاهر على الشاشة</string>
+
+    <!-- Memory & Stats -->
+    <string name="recent_tasks">المهام الأخيرة</string>
+    <string name="quick_apps">التطبيقات السريعة</string>
+    <string name="memory_insights">ملخص الذاكرة</string>
+    <string name="conversation_memory">سجل المحادثات</string>
+    <string name="saved_preferences">التفضيلات المحفوظة</string>
+    <string name="no_recent_tasks">مفيش مهام لسه</string>
+    <string name="no_conversation_history">مفيش محادثات محفوظة لسه.</string>
+    <string name="no_saved_preferences">مفيش تفضيلات محفوظة لسه.</string>
+    <string name="clear_chat_history">مسح سجل المحادثة</string>
+    <string name="clear_all_memory">مسح كل الذاكرة</string>
+    <string name="clear_memory_confirm">متأكد إنك عايز تمسح كل المحادثات والتفضيلات والأنماط المحفوظة؟</string>
+    <string name="memory_cleared">تم مسح الذاكرة</string>
+    <string name="tasks_done">المهام</string>
+    <string name="apps_used">التطبيقات</string>
+    <string name="patterns">الأنماط</string>
+    <string name="top_app">الأكثر استخداماً</string>
+    <string name="contact">جهة اتصال</string>
+    <string name="provider">المزود</string>
+    <string name="done">تم</string>
+    <string name="failed">فشل</string>
+    <string name="idle">جاهز</string>
+    <string name="now">الآن</string>
+
+    <!-- Settings -->
+    <string name="settings">الإعدادات</string>
+    <string name="back">رجوع</string>
+    <string name="section_language">لغة التطبيق والاتجاه</string>
+    <string name="ui_language">لغة الواجهة</string>
+    <string name="lang_arabic_egypt">العربية (مصر - RTL)</string>
+    <string name="lang_english">English (LTR)</string>
+    <string name="section_backend">السيرفر الآمن (Backend Proxy)</string>
+    <string name="backend_url">رابط السيرفر</string>
+    <string name="backend_url_hint">https://your-server.example.com</string>
+    <string name="client_auth_token">رمز دخول العميل</string>
+    <string name="backend_help">موصى به: بيحفظ مفاتيح Fish Audio والذكاء الاصطناعي على السيرفر ومش جوه التطبيق.</string>
+    <string name="section_ai_provider">مزود الذكاء الاصطناعي والتعليمات</string>
+    <string name="llm_provider">مزود النموذج</string>
+    <string name="base_url">الرابط الأساسي (Base URL)</string>
+    <string name="api_key">مفتاح API</string>
+    <string name="model_name">اسم النموذج</string>
+    <string name="system_prompt_label">شخصية وتعليمات المساعد (System Prompt)</string>
+    <string name="reset_system_prompt">استرجاع الافتراضي</string>
+    <string name="save_settings">حفظ الإعدادات</string>
+    <string name="test_connection">حفظ واختبار الاتصال</string>
+    <string name="connection_ok">متصل بنجاح · %1$dms</string>
+    <string name="connection_failed">فشل الاتصال: %1$s</string>
+    <string name="section_fish_audio">صوت Fish Audio والنطق (TTS)</string>
+    <string name="voice_assistant">المساعد الصوتي</string>
+    <string name="voice_assistant_sub">تفعيل الإدخال الصوتي بالميكروفون</string>
+    <string name="speak_results">نطق الردود بالصوت</string>
+    <string name="speak_results_sub">قراءة ردود جارفيس تلقائياً بالصوت</string>
+    <string name="tts_provider_label">محرك الصوت الأساسي</string>
+    <string name="tts_provider_fish">Fish Audio (الأساسي)</string>
+    <string name="tts_provider_android">صوت الأندرويد (البديل)</string>
+    <string name="fish_voice_id">معرّف الصوت (Voice ID)</string>
+    <string name="fish_voice_name">الصوت المختار</string>
+    <string name="fish_model_label">نموذج Fish Audio</string>
+    <string name="fish_direct_token">توكن Fish مباشر (اختياري للتجربة فقط)</string>
+    <string name="load_arabic_voices">جلب الأصوات العربية</string>
+    <string name="loading_voices">جاري تحميل الأصوات…</string>
+    <string name="voices_loaded">تم تحميل %1$d صوت</string>
+    <string name="streaming_audio">تشغيل فوري بالبث (Streaming PCM)</string>
+    <string name="streaming_audio_sub">تشغيل أسرع عبر AudioTrack (الإيقاف = ملف MP3)</string>
+    <string name="speech_speed">سرعة الصوت: %1$.2fx</string>
+    <string name="speech_volume">مستوى الصوت: %1$+.0f dB</string>
+    <string name="test_arabic_voice">اختبار الصوت المصري</string>
+    <string name="fish_test_sample">أهلاً بيك يا فندم، أنا جارفيس المساعد الشخصي بتاعك. تحب نعمل إيه النهارده؟</string>
+    <string name="voice_test_ok">تم تشغيل الصوت بنجاح (%1$dms)</string>
+    <string name="voice_test_failed">فشل اختبار الصوت: %1$s</string>
+    <string name="section_stt">التعرف على الكلام (STT)</string>
+    <string name="stt_language_label">لغة التعرف على الصوت</string>
+    <string name="stt_mode_label">طريقة التحدث</string>
+    <string name="stt_mode_ptt">اضغط مطولاً للتحدث</string>
+    <string name="stt_mode_vad">اضغط للتحدث التلقائي</string>
+    <string name="stt_mode_ptt_sub">دوس على الميكروفون واتكلم وسيب للمراجعة</string>
+    <string name="stt_mode_vad_sub">دوس مرة واتكلم لحد ما تسكت</string>
+    <string name="section_permissions">الصلاحيات</string>
+    <string name="section_memory">الذاكرة والخصوصية</string>
+    <string name="section_about">عن التطبيق</string>
+    <string name="about_version">الإصدار</string>
+    <string name="about_target">الجهاز المستهدف</string>
+    <string name="saved_toast">✓ تم الحفظ</string>
+
+    <!-- Overlay & Onboarding -->
+    <string name="overlay_ready">_ جاهز لأمرك</string>
+    <string name="overlay_placeholder">اسأل جارفيس…</string>
+    <string name="onboarding_welcome_title">أوبن جارفيس</string>
+    <string name="onboarding_welcome_subtitle">مساعدك الصوتي الذكي باللهجة المصرية</string>
+    <string name="onboarding_welcome_body">محادثات طبيعية بالمصري، صوت Fish Audio، وتحكم آمن في تطبيقات جهازك.</string>
+    <string name="onboarding_get_started">ابدأ الآن</string>
+    <string name="onboarding_back">رجوع</string>
+    <string name="onboarding_skip">تخطي</string>
+    <string name="onboarding_continue">متابعة</string>
+    <string name="onboarding_start">ابدأ استخدام جارفيس</string>
+</resources>

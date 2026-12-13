@@ -1,0 +1,21 @@
+{
+  "name": "open-jarvis-backend",
+  "version": "1.1.0",
+  "description": "Secure backend proxy for Open Jarvis Arabic AI Voice Agent (Fish Audio TTS + LLM routing)",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.1",
+    "express-rate-limit": "^7.4.1",
+    "helmet": "^8.0.0"
+  }
+}

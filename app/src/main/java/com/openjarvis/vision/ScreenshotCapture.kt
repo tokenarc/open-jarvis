@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -20,10 +22,14 @@ import kotlin.coroutines.resume
 class ScreenshotCapture(private val context: Context) {
 
     private var mediaProjection: MediaProjection? = null
+    private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
     private var handlerThread: HandlerThread? = null
     private var handler: Handler? = null
     private var isCapturing = false
+    private var displayWidth = 1080
+    private var displayHeight = 1920
+    private var displayDensity = DisplayMetrics.DENSITY_DEFAULT
 
     fun startCapture(): Boolean {
         val projectionManager = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
@@ -45,9 +51,12 @@ class ScreenshotCapture(private val context: Context) {
         val metrics = DisplayMetrics()
         display.getRealMetrics(metrics)
 
-        val width = metrics.widthPixels
-        val height = metrics.heightPixels
-        val density = metrics.densityDpi
+        val width = metrics.widthPixels.coerceAtLeast(1)
+        val height = metrics.heightPixels.coerceAtLeast(1)
+        val density = metrics.densityDpi.coerceAtLeast(DisplayMetrics.DENSITY_DEFAULT)
+        displayWidth = width
+        displayHeight = height
+        displayDensity = density
 
         handlerThread = HandlerThread("ScreenshotThread").apply { start() }
         handler = Handler(handlerThread!!.looper)
@@ -69,18 +78,20 @@ class ScreenshotCapture(private val context: Context) {
         if (!isCapturing || imageReader == null) return null
 
         val surface = imageReader?.surface ?: return null
-        
+
         try {
-            mediaProjection?.createVirtualDisplay(
-                "Screenshot",
-                surface.width,
-                surface.height,
-                surface.allocation,
-                surface.allocation,
-                surface,
-                null,
-                handler
-            )
+            if (virtualDisplay == null) {
+                virtualDisplay = mediaProjection?.createVirtualDisplay(
+                    "Screenshot",
+                    displayWidth,
+                    displayHeight,
+                    displayDensity,
+                    DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                    surface,
+                    null,
+                    handler
+                )
+            }
 
             val image = imageReader?.acquireLatestImage()
             return image?.let { img ->
@@ -112,6 +123,8 @@ class ScreenshotCapture(private val context: Context) {
 
     fun release() {
         isCapturing = false
+        virtualDisplay?.release()
+        virtualDisplay = null
         mediaProjection?.stop()
         mediaProjection = null
         imageReader?.close()

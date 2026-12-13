@@ -1,17 +1,35 @@
 package com.openjarvis.bridge
 
-import org.junit.Test
-import org.junit.Assert.*
-import kotlinx.coroutines.test.runTest
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class SocketServerTest {
+
+    private fun testContext(): Context = ApplicationProvider.getApplicationContext()
+
+    private fun createTestServer(): SocketServer {
+        val ctx = testContext()
+        return SocketServer(
+            ctx,
+            TestAgentCore(ctx),
+            TestGraphifyRepo(ctx)
+        )
+    }
 
     @Test
     fun `parseRequest with valid JSON returns command and requestId`() {
         val server = createTestServer()
         val result = server.parseRequest("""{"cmd":"open chrome","requestId":"abc123"}""")
-        
+
         assertNotNull(result)
         assertEquals("abc123", result?.first)
         assertEquals("open chrome", result?.second)
@@ -21,7 +39,7 @@ class SocketServerTest {
     fun `parseRequest with missing cmd returns null`() {
         val server = createTestServer()
         val result = server.parseRequest("""{"requestId":"abc123"}""")
-        
+
         assertNull(result)
     }
 
@@ -29,15 +47,15 @@ class SocketServerTest {
     fun `parseRequest with invalid JSON returns null`() {
         val server = createTestServer()
         val result = server.parseRequest("not json")
-        
+
         assertNull(result)
     }
 
     @Test
-    fun `parseRequest with empty request uses empty string`() {
+    fun `parseRequest with empty requestId uses empty string`() {
         val server = createTestServer()
         val result = server.parseRequest("""{"cmd":"status"}""")
-        
+
         assertNotNull(result)
         assertEquals("", result?.first)
         assertEquals("status", result?.second)
@@ -46,10 +64,10 @@ class SocketServerTest {
     @Test
     fun `escapeJson escapes special characters`() {
         val server = createTestServer()
-        
+
         val input = "hello\nworld\"test\tvalue"
         val escaped = server.escapeJson(input)
-        
+
         assertTrue(escaped.contains("\\n"))
         assertTrue(escaped.contains("\\\""))
         assertTrue(escaped.contains("\\t"))
@@ -59,51 +77,34 @@ class SocketServerTest {
     fun `createErrorResponse formats correctly`() {
         val server = createTestServer()
         val response = server.createErrorResponse("req123", "test error")
-        
+
         assertTrue(response.contains("req123"))
         assertTrue(response.contains("error"))
         assertTrue(response.contains("test error"))
     }
 
     @Test
-    fun `special commands handled correctly`() = runTest(Dispatchers.IO) {
+    fun `special commands parsed correctly`() = runTest {
         val server = createTestServer()
-        val context = testContext()
-        
-        // Verify status command structure
-        val statusRequest = server.parseRequest("""{"cmd":"status","requestId":"s1"}""")
-        assertNotNull(statusRequest)
-        assertEquals("status", statusRequest?.second)
-        
-        // Verify history command
-        val historyRequest = server.parseRequest("""{"cmd":"history","requestId":"h1"}""")
-        assertNotNull(historyRequest)
-        assertEquals("history", historyRequest?.second)
-        
-        // Verify memory command
-        val memoryRequest = server.parseRequest("""{"cmd":"memory","requestId":"m1"}""")
-        assertNotNull(memoryRequest)
-        assertEquals("memory", memoryRequest?.second)
-        
-        // Verify providers command
-        val providersRequest = server.parseRequest("""{"cmd":"providers","requestId":"p1"}""")
-        assertNotNull(providersRequest)
-        assertEquals("providers", providersRequest?.second)
+
+        assertEquals("status", server.parseRequest("""{"cmd":"status","requestId":"s1"}""")?.second)
+        assertEquals("history", server.parseRequest("""{"cmd":"history","requestId":"h1"}""")?.second)
+        assertEquals("memory", server.parseRequest("""{"cmd":"memory","requestId":"m1"}""")?.second)
+        assertEquals("providers", server.parseRequest("""{"cmd":"providers","requestId":"p1"}""")?.second)
     }
 
     @Test
     fun `requestId roundtrip preserved`() {
         val server = createTestServer()
-        
         val testIds = listOf("abc123", "xyz789", "test-id-001", "")
-        
+
         for (id in testIds) {
             val json = if (id.isEmpty()) {
                 """{"cmd":"test"}"""
             } else {
                 """{"cmd":"test","requestId":"$id"}"""
             }
-            
+
             val result = server.parseRequest(json)
             assertNotNull("Failed for id: $id", result)
             assertEquals(id, result?.first)
@@ -113,39 +114,19 @@ class SocketServerTest {
     @Test
     fun `malformed JSON handled gracefully`() {
         val server = createTestServer()
-        
-        val malformedInputs = listOf(
-            "",
-            "{",
-            "{\"cmd\":",
-            "null",
-            "[][]"
-        )
-        
+        val malformedInputs = listOf("", "{", "{\"cmd\":", "null", "[][]")
+
         for (input in malformedInputs) {
-            val result = server.parseRequest(input)
-            assertNull("Should return null for: $input", result)
+            assertNull("Should return null for: $input", server.parseRequest(input))
         }
-    }
-
-    private fun createTestServer(): SocketServer {
-        return SocketServer(
-            testContext(),
-            TestAgentCore(),
-            TestGraphifyRepo()
-        )
-    }
-
-    private fun testContext(): android.content.Context {
-        return androidx.compose.ui.platform.LocalContext.current.applicationContext
     }
 }
 
-class TestAgentCore : com.openjarvis.agent.AgentCore(android.content.ContextWrapper(android.content.ContextWrapper::class.java.class.asContextStub())) {
+class TestAgentCore(ctx: Context) : com.openjarvis.agent.AgentCore(ctx) {
     override fun getCurrentProviderName(): String = "test-provider"
 }
 
-class TestGraphifyRepo : com.openjarvis.graphify.GraphifyRepository(android.content.ContextWrapper(android.content.ContextWrapper::class.java.asContextStub())) {
+class TestGraphifyRepo(ctx: Context) : com.openjarvis.graphify.GraphifyRepository(ctx) {
     override suspend fun getRecentTasks(limit: Int): List<com.openjarvis.graphify.nodes.TaskNode> = emptyList()
     override suspend fun getProviderStats(): List<ProviderStats> = emptyList()
     override fun buildMemoryContext(command: String): String = "test context"

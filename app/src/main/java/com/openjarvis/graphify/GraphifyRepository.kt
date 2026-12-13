@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 
-class GraphifyRepository(context: Context) {
+open class GraphifyRepository(context: Context) {
 
     private val db = GraphifyDB.getInstance(context)
     private val appNodeDao: AppNodeDao = db.appNodeDao()
@@ -17,6 +17,7 @@ class GraphifyRepository(context: Context) {
     private val patternNodeDao: PatternNodeDao = db.patternNodeDao()
     private val providerNodeDao: ProviderNodeDao = db.providerNodeDao()
     private val edgeDao: EdgeDao = db.edgeDao()
+    private val conversationMemoryDao: ConversationMemoryDao = db.conversationMemoryDao()
 
     suspend fun logAppOpened(packageName: String, label: String) = withContext(Dispatchers.IO) {
         val existing = appNodeDao.getByPackage(packageName)
@@ -43,6 +44,87 @@ class GraphifyRepository(context: Context) {
         )
     }
 
+    suspend fun logNotification(summary: String) = withContext(Dispatchers.IO) {
+        taskNodeDao.insert(
+            TaskNode(
+                command = "notification",
+                result = summary.take(240),
+                providerUsed = "notification_listener",
+                latencyMs = 0L
+            )
+        )
+    }
+
+    suspend fun logProviderFailure(providerName: String, errorMsg: String) = withContext(Dispatchers.IO) {
+        val existing = providerNodeDao.getByName(providerName)
+        if (existing != null) {
+            providerNodeDao.incrementUse(existing.id)
+        } else {
+            providerNodeDao.insert(
+                ProviderNode(
+                    providerName = providerName,
+                    modelName = "",
+                    useCount = 1,
+                    successCount = 0
+                )
+            )
+        }
+    }
+
+    suspend fun addConversationMessage(
+        role: String,
+        content: String,
+        actionsSummary: String = "",
+        status: String = "done"
+    ): Long = withContext(Dispatchers.IO) {
+        conversationMemoryDao.insertMessage(
+            ConversationMessageEntity(
+                role = role,
+                content = content,
+                actionsSummary = actionsSummary,
+                status = status
+            )
+        )
+    }
+
+    open suspend fun getConversationHistory(limit: Int = 30): List<ConversationMessageEntity> =
+        withContext(Dispatchers.IO) {
+            conversationMemoryDao.getRecentMessages(limit).reversed()
+        }
+
+    suspend fun deleteConversationMessage(id: Long) = withContext(Dispatchers.IO) {
+        conversationMemoryDao.deleteMessage(id)
+    }
+
+    suspend fun clearConversationHistory() = withContext(Dispatchers.IO) {
+        conversationMemoryDao.clearMessages()
+    }
+
+    suspend fun getUserPreferences(): List<UserPreferenceEntity> = withContext(Dispatchers.IO) {
+        conversationMemoryDao.getAllPreferences()
+    }
+
+    suspend fun upsertUserPreference(key: String, value: String) = withContext(Dispatchers.IO) {
+        val cleanKey = key.trim()
+        val cleanVal = value.trim()
+        if (cleanKey.isNotBlank() && cleanVal.isNotBlank()) {
+            conversationMemoryDao.upsertPreference(
+                UserPreferenceEntity(prefKey = cleanKey, prefValue = cleanVal)
+            )
+        }
+    }
+
+    suspend fun deleteUserPreference(key: String) = withContext(Dispatchers.IO) {
+        conversationMemoryDao.deletePreference(key)
+    }
+
+    suspend fun clearAllMemory() = withContext(Dispatchers.IO) {
+        conversationMemoryDao.clearMessages()
+        conversationMemoryDao.clearPreferences()
+        patternNodeDao.clearAll()
+        taskNodeDao.deleteOld(Long.MAX_VALUE)
+    }
+
     suspend fun getRecentApps(limit: Int = 10): List<AppNode> = withContext(Dispatchers.IO) {
         appNodeDao.getRecentApps(limit)
     }
@@ -51,7 +133,7 @@ class GraphifyRepository(context: Context) {
         appNodeDao.getMostUsedApps(limit)
     }
 
-    suspend fun getRecentTasks(limit: Int = 10): List<TaskNode> = withContext(Dispatchers.IO) {
+    open suspend fun getRecentTasks(limit: Int = 10): List<TaskNode> = withContext(Dispatchers.IO) {
         taskNodeDao.getRecentTasks(limit)
     }
 
@@ -70,7 +152,8 @@ class GraphifyRepository(context: Context) {
             it.timestamp > System.currentTimeMillis() - 24 * 60 * 60 * 1000
         }.size
         val failed = all.count {
-            it.result.contains("Error") || it.result.contains("Failed")
+            it.result.contains("Error", ignoreCase = true) ||
+                it.result.contains("Failed", ignoreCase = true)
         }
         val failRate = if (total > 0) failed.toFloat() / total else 0f
         TaskStats(total, today, failRate)
@@ -93,37 +176,67 @@ class GraphifyRepository(context: Context) {
         emit(patternNodeDao.getActivePatterns(cutoff, 0.3f).size)
     }
 
-    fun buildMemoryContext(command: String): String = kotlinx.coroutines.runBlocking {
-        withContext(Dispatchers.IO) {
-            val tasks = taskNodeDao.getRecentTasks(10)
-            val patterns = patternNodeDao.getActivePatterns(
-                System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000,
-                0.3f
-            )
+    open fun buildMemoryContext(command: String): String = kotlinx.coroutines.runBlocking {
+        buildMemoryContextAsync(command)
+    }
 
-            val sb = StringBuilder()
-            sb.appendLine("## Recent Tasks")
-            for (task in tasks.take(5)) {
-                sb.appendLine("- ${task.command} → ${task.result}")
+    suspend fun buildMemoryContextAsync(command: String): String = withContext(Dispatchers.IO) {
+        val prefs = conversationMemoryDao.getAllPreferences()
+        val history = conversationMemoryDao.getRecentMessages(10).reversed()
+        val tasks = taskNodeDao.getRecentTasks(10)
+        val patterns = patternNodeDao.getActivePatterns(
+            System.currentTimeMillis() - 7 * 24 * 60 * 60 * 1000,
+            0.3f
+        )
+
+        val sb = StringBuilder()
+
+        if (prefs.isNotEmpty()) {
+            sb.appendLine("## User Preferences")
+            for (pref in prefs.take(10)) {
+                sb.appendLine("- ${pref.prefKey}: ${pref.prefValue}")
             }
-
-            if (patterns.isNotEmpty()) {
-                sb.appendLine("\n## Detected Patterns")
-                for (pattern in patterns.take(3)) {
-                    sb.appendLine("- ${pattern.sequenceString} (${(pattern.confidence * 100).toInt()}% confidence)")
-                }
-            }
-
-            val contacts = contactNodeDao.getRecentContacts(3)
-            if (contacts.isNotEmpty()) {
-                sb.appendLine("\n## Frequent Contacts")
-                for (contact in contacts) {
-                    sb.appendLine("- ${contact.name}: ${contact.contactCount} interactions")
-                }
-            }
-
-            sb.toString().take(1500)
         }
+
+        if (history.isNotEmpty()) {
+            sb.appendLine("\n## Recent Conversation")
+            for (msg in history.takeLast(8)) {
+                sb.appendLine("- [${msg.role}]: ${msg.content.take(240)}")
+            }
+        }
+
+        if (tasks.isNotEmpty()) {
+            sb.appendLine("\n## Recent Tasks")
+            val relevant = if (command.isNotBlank()) {
+                val keywords = command.lowercase().split(" ").filter { it.length > 2 }
+                val matched = tasks.filter { t ->
+                    keywords.any { kw -> t.command.lowercase().contains(kw) }
+                }
+                (matched + tasks).distinctBy { it.id }.take(5)
+            } else {
+                tasks.take(5)
+            }
+            for (task in relevant) {
+                sb.appendLine("- ${task.command} -> ${task.result}")
+            }
+        }
+
+        if (patterns.isNotEmpty()) {
+            sb.appendLine("\n## Detected Patterns")
+            for (pattern in patterns.take(3)) {
+                sb.appendLine("- ${pattern.sequenceString} (${(pattern.confidence * 100).toInt()}%)")
+            }
+        }
+
+        val contacts = contactNodeDao.getRecentContacts(3)
+        if (contacts.isNotEmpty()) {
+            sb.appendLine("\n## Frequent Contacts")
+            for (contact in contacts) {
+                sb.appendLine("- ${contact.name}: ${contact.contactCount} interactions")
+            }
+        }
+
+        sb.toString().take(2400)
     }
 
     fun getSuggestions(): Flow<List<String>> = flow {
@@ -136,13 +249,7 @@ class GraphifyRepository(context: Context) {
 
         for (pattern in patterns) {
             if (suggestions.size >= 3) break
-
-            if (hour in 8..11 && (pattern.timeOfDayMask and (1 shl hour)) != 0) {
-                val firstTask = pattern.sequenceString.split(" → ").firstOrNull() ?: continue
-                if (firstTask.isNotBlank() && firstTask !in suggestions) {
-                    suggestions.add(firstTask)
-                }
-            } else if (hour in 17..20 && (pattern.timeOfDayMask and (1 shl hour)) != 0) {
+            if ((pattern.timeOfDayMask and (1 shl hour)) != 0) {
                 val firstTask = pattern.sequenceString.split(" → ").firstOrNull() ?: continue
                 if (firstTask.isNotBlank() && firstTask !in suggestions) {
                     suggestions.add(firstTask)
@@ -153,7 +260,7 @@ class GraphifyRepository(context: Context) {
         val contacts = contactNodeDao.getRecentContacts(3)
         for (contact in contacts) {
             if (suggestions.size >= 3) break
-            val suggestion = "call ${contact.name}"
+            val suggestion = "كلم ${contact.name}"
             if (suggestion !in suggestions) {
                 suggestions.add(suggestion)
             }
@@ -167,7 +274,7 @@ class GraphifyRepository(context: Context) {
     }
 
     suspend fun findContactByName(name: String): ContactNode? = withContext(Dispatchers.IO) {
-        contactNodeDao.findByNameOrPhone(name.lowercase(), "%${name}%")
+        contactNodeDao.findByNameOrPhone(name.lowercase(), "%$name%")
     }
 
     suspend fun incrementContact(id: Long) = withContext(Dispatchers.IO) {
@@ -191,13 +298,16 @@ class GraphifyRepository(context: Context) {
         patternNodeDao.getTopPatterns(100)
     }
 
-    suspend fun updatePatternConfidence(id: Long, confidence: Float, timestamp: Long = System.currentTimeMillis()) =
-        withContext(Dispatchers.IO) {
-            patternNodeDao.updateConfidence(id, confidence, timestamp)
-        }
+    suspend fun updatePatternConfidence(
+        id: Long,
+        confidence: Float,
+        timestamp: Long = System.currentTimeMillis()
+    ) = withContext(Dispatchers.IO) {
+        patternNodeDao.updateConfidence(id, confidence, timestamp)
+    }
 
     suspend fun updatePatternTimeMask(id: Long, timeMask: Int) = withContext(Dispatchers.IO) {
-        patternNodeDao.getByHash("").let { }
+        patternNodeDao.updateTimeMask(id, timeMask)
     }
 
     suspend fun insertProvider(provider: ProviderNode): Long = withContext(Dispatchers.IO) {
@@ -225,8 +335,8 @@ class GraphifyRepository(context: Context) {
         val tasksToday: Int,
         val failRate: Float
     )
-    
-    suspend fun getProviderStats(): List<ProviderStats> = withContext(Dispatchers.IO) {
+
+    open suspend fun getProviderStats(): List<ProviderStats> = withContext(Dispatchers.IO) {
         val providers = providerNodeDao.getTopProviders(10)
         providers.map { p ->
             ProviderStats(
@@ -236,7 +346,7 @@ class GraphifyRepository(context: Context) {
             )
         }
     }
-    
+
     data class ProviderStats(
         val name: String,
         val useCount: Int,

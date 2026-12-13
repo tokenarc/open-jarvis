@@ -46,7 +46,7 @@ class SocketServer(
     }
     
     companion object {
-        private const val SOCKET_NAME = "jarvis.port"
+        const val SOCKET_NAME = "jarvis.port"
         private const val MAX_COMMAND_LENGTH = 2000
         private const val MAX_REQUESTS_PER_SECOND = 10
     }
@@ -190,7 +190,11 @@ class SocketServer(
             agentCore.getStateFlow().collectLatest { state ->
                 when (state) {
                     is AgentState.Running -> {
-                        writer.println("""{"requestId":"$requestId","status":"progress","result":"${state.step}"}""")
+                        writer.println("""{"requestId":"$requestId","status":"progress","result":"${escapeJson(state.step)}"}""")
+                        writer.flush()
+                    }
+                    is AgentState.AwaitingConfirmation -> {
+                        writer.println("""{"requestId":"$requestId","status":"confirmation","result":"${escapeJson(state.summary)}"}""")
                         writer.flush()
                     }
                     is AgentState.Done -> {
@@ -199,7 +203,7 @@ class SocketServer(
                         cancel()
                     }
                     is AgentState.Error -> {
-                        writer.println("""{"requestId":"$requestId","status":"error","result":"${escapeJson(state.message)}""")
+                        writer.println("""{"requestId":"$requestId","status":"error","result":"${escapeJson(state.message)}"}""")
                         writer.flush()
                         cancel()
                     }
@@ -208,12 +212,12 @@ class SocketServer(
             }
         }
         
-        agentCore.executeTask(cmd)
+        agentCore.executeTask(cmd, speakReply = false)
         
         job.join()
     }
 
-    private fun parseRequest(line: String): Pair<String, String>? {
+    internal fun parseRequest(line: String): Pair<String, String>? {
         return try {
             val json = org.json.JSONObject(line)
             val cmd = json.optString("cmd", "")
@@ -239,7 +243,4 @@ class SocketServer(
             .replace("\t", "\\t")
     }
 
-    companion object {
-        const val SOCKET_NAME = "jarvis.port"
-    }
 }

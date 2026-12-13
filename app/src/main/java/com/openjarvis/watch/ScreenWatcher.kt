@@ -1,14 +1,15 @@
 package com.openjarvis.watch
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.BroadcastReceiver
 import android.os.BatteryManager
+import android.os.Build
 import android.os.PowerManager
 import com.openjarvis.accessibility.JarvisAccessibilityService
 import com.openjarvis.accessibility.ScreenReader
 import com.openjarvis.graphify.GraphifyRepository
+import com.openjarvis.voice.VoiceManager
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,6 +27,7 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
     private val screenReader = ScreenReader(context)
     private val graphifyRepo = GraphifyRepository(context)
     private val batteryManager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+    private val voiceManager by lazy { VoiceManager(context).apply { initialize() } }
     
     private val _rulesFlow = MutableStateFlow<List<WatchRule>>(emptyList())
     val rulesFlow: StateFlow<List<WatchRule>> = _rulesFlow
@@ -104,7 +106,7 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
                 agentCore.executeTask(watchAction.command)
             }
             is WatchAction.SpeakText -> {
-                com.openjarvis.voice.VoiceManager(context).speak(watchAction.template)
+                voiceManager.speak(watchAction.template)
             }
             is WatchAction.ShowNotification -> {
                 showNotification(watchAction.title, watchAction.body)
@@ -124,10 +126,7 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
     
     private fun getCurrentPackage(): String {
         return try {
-            val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            val runningTasks = context.getSystemService(Context.ACTIVITY_SERVICE)
-                .javaClass.getMethod("getRunningTasks", Int::class.javaPrimitiveType)
-            "unknown"
+            screenReader.getActivePackageName().ifBlank { "unknown" }
         } catch (e: Exception) {
             "unknown"
         }
@@ -143,10 +142,20 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
     
     private fun isScreenOn(): Boolean {
         val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        return powerManager.isScreenOn
+        return powerManager.isInteractive
     }
     
     private fun showNotification(title: String, body: String) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                "watch_channel",
+                "Screen Watcher",
+                NotificationManager.IMPORTANCE_DEFAULT
+            )
+            manager.createNotificationChannel(channel)
+        }
+
         val notification = android.app.Notification.Builder(context, "watch_channel")
             .setContentTitle(title)
             .setContentText(body)
@@ -154,7 +163,6 @@ class ScreenWatcher(private val context: Context, private val agentCore: com.ope
             .setAutoCancel(true)
             .build()
         
-        val manager = context.getSystemService(android.app.NotificationManager::class.java)
         manager.notify(WATCH_NOTIFICATION_ID, notification)
     }
     
@@ -221,7 +229,7 @@ data class WatchRule(
     val trigger: WatchTrigger,
     val action: WatchAction,
     val cooldownMs: Long = 30_000,
-    val lastTriggered: Long = 0
+    var lastTriggered: Long = 0
 )
 
 sealed class WatchTrigger {

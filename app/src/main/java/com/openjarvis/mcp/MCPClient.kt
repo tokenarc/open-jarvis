@@ -3,7 +3,9 @@ package com.openjarvis.mcp
 import com.openjarvis.llm.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -37,10 +39,7 @@ class MCPClient(
             
             val request = Request.Builder()
                 .url(server.url)
-                .post(okhttp3.RequestBody.create(
-                    "application/json".toByteArray().to okhttp3.MediaType.get("application/json"),
-                    requestBody
-                ))
+                .post(requestBody.toRequestBody("application/json".toMediaType()))
                 .build()
             
             client.newCall(request).execute().use { response ->
@@ -79,16 +78,13 @@ class MCPClient(
             
             val request = Request.Builder()
                 .url(server.url)
-                .post(okhttp3.RequestBody.create(
-                    "application/json".toByteArray().to okhttp3.MediaType.get("application/json"),
-                    requestBody
-                ))
+                .post(requestBody.toRequestBody("application/json".toMediaType()))
                 .build()
             
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: return@withContext emptyList()
                 val json = JSONObject(body)
-                val toolsArray = json.optJSONArray("result")?.optJSONArray("tools")
+                val toolsArray = json.optJSONObject("result")?.optJSONArray("tools")
                     ?: JSONArray()
                 
                 availableTools = (0 until toolsArray.length()).map { i ->
@@ -127,10 +123,7 @@ class MCPClient(
             
             val request = Request.Builder()
                 .url(server.url)
-                .post(okhttp3.RequestBody.create(
-                    "application/json".toByteArray().to okhttp3.MediaType.get("application/json"),
-                    requestBody
-                ))
+                .post(requestBody.toRequestBody("application/json".toMediaType()))
                 .build()
             
             client.newCall(request).execute().use { response ->
@@ -141,9 +134,14 @@ class MCPClient(
                     return@withContext "Error: ${json.getJSONObject("error").optString("message")}"
                 }
                 
-                json.optJSONArray("result")
+                val resultObj = json.optJSONObject("result")
+                resultObj?.optJSONArray("content")
                     ?.optJSONObject(0)
-                    ?.optString("content")
+                    ?.let { item ->
+                        item.optString("text").takeIf { it.isNotBlank() }
+                            ?: item.optString("content").takeIf { it.isNotBlank() }
+                    }
+                    ?: resultObj?.optString("content")?.takeIf { it.isNotBlank() }
                     ?: "Tool executed"
             }
         } catch (e: Exception) {

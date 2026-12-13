@@ -1,49 +1,65 @@
 package com.openjarvis.ui.overlay
 
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformableState
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pointerInput
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowUp
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.openjarvis.R
 import com.openjarvis.agent.AgentState
 import com.openjarvis.graphify.nodes.TaskNode
+import com.openjarvis.ui.theme.CairoFontFamily
+import com.openjarvis.ui.theme.JetBrainsMonoFamily
 import com.openjarvis.ui.theme.VoidColor
 import com.openjarvis.voice.VoiceManager
 import com.openjarvis.voice.VoiceManager.VoiceState
@@ -56,33 +72,28 @@ fun FloatingOverlayWidget(
     recentTasks: List<TaskNode>,
     suggestions: List<String> = emptyList(),
     onCommand: (String) -> Unit,
+    onConfirmPending: () -> Unit = {},
+    onCancelPending: () -> Unit = {},
+    onExpandedChanged: (Boolean) -> Unit = {},
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var isExpanded by remember { mutableStateOf(false) }
     var commandText by remember { mutableStateOf("") }
-    var hasAnimatedOnce by remember { mutableStateOf(false) }
-    var placeholderText by remember { mutableStateOf("") }
-    var isRecording by remember { mutableStateOf(false) }
 
-    val voiceState by voiceManager?.state?.collectAsState() ?: remember { mutableStateOf(VoiceState.Idle) }
+    val voiceState by voiceManager?.state?.collectAsState()
+        ?: remember { mutableStateOf(VoiceState.Idle) }
+    val partialTranscript by voiceManager?.partialTranscript?.collectAsState()
+        ?: remember { mutableStateOf("") }
 
     LaunchedEffect(isExpanded) {
-        if (isExpanded && !hasAnimatedOnce) {
-            hasAnimatedOnce = true
-            val full = "command..."
-            for (char in full) {
-                placeholderText += char
-                delay(30)
-            }
-        }
+        onExpandedChanged(isExpanded)
     }
 
-    // Update recording state from voice state
-    LaunchedEffect(voiceState) {
-        isRecording = voiceState is VoiceState.Recording
-        if (voiceState is VoiceState.Result) {
-            // Auto-fill transcribed text
+    LaunchedEffect(voiceState, partialTranscript) {
+        if (voiceState is VoiceState.Recording && partialTranscript.isNotBlank()) {
+            commandText = partialTranscript
+        } else if (voiceState is VoiceState.Result) {
             commandText = (voiceState as VoiceState.Result).text
         }
     }
@@ -92,28 +103,12 @@ fun FloatingOverlayWidget(
         transitionSpec = {
             if (targetState) {
                 (expandHorizontally(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMedium,
-                        dampingRatio = 0.8f
-                    )
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium, dampingRatio = 0.8f)
                 ) + expandVertically(
-                    animationSpec = spring(
-                        stiffness = 260f,
-                        dampingRatio = 0.8f
-                    )
-                ) + fadeIn(animationSpec = tween(150, delayMillis = 240)))
+                    animationSpec = spring(stiffness = 260f, dampingRatio = 0.8f)
+                ) + fadeIn(animationSpec = tween(150))) togetherWith fadeOut(animationSpec = tween(100))
             } else {
-                (shrinkHorizontally(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMedium,
-                        dampingRatio = 0.8f
-                    )
-                ) + shrinkVertically(
-                    animationSpec = spring(
-                        stiffness = Spring.StiffnessMedium,
-                        dampingRatio = 0.8f
-                    )
-                ) + fadeOut(animationSpec = tween(100)))
+                fadeIn(animationSpec = tween(150)) togetherWith (shrinkHorizontally() + shrinkVertically() + fadeOut())
             }
         },
         label = "overlay_expand"
@@ -125,13 +120,13 @@ fun FloatingOverlayWidget(
                 voiceManager = voiceManager,
                 commandText = commandText,
                 onCommandTextChange = { commandText = it },
-                placeholderText = placeholderText,
                 recentTasks = recentTasks,
                 suggestions = suggestions,
                 onSend = {
                     if (commandText.isNotBlank()) {
                         onCommand(commandText)
                         commandText = ""
+                        voiceManager?.resetState()
                     }
                 },
                 onSuggestionClick = { suggestion ->
@@ -146,6 +141,8 @@ fun FloatingOverlayWidget(
                         commandText = text
                     }
                 },
+                onConfirmPending = onConfirmPending,
+                onCancelPending = onCancelPending,
                 onCollapse = {
                     voiceManager?.stopSpeaking()
                     isExpanded = false
@@ -156,6 +153,7 @@ fun FloatingOverlayWidget(
         } else {
             CollapsedPill(
                 agentState = agentState,
+                voiceState = voiceState,
                 onClick = { isExpanded = true },
                 modifier = modifier
             )
@@ -166,87 +164,86 @@ fun FloatingOverlayWidget(
 @Composable
 private fun CollapsedPill(
     agentState: AgentState,
+    voiceState: VoiceState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var glowAlpha by remember { mutableFloatStateOf(0.15f) }
-
-    LaunchedEffect(Unit) {
-        infiniteTransition.animateFloat(
-            initialValue = 0.15f,
-            targetValue = 0.45f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(3000, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse
-            )
-        ) { glowAlpha = this }
-    }
-
-    val statusScale by rememberInfiniteTransition(label = "status").animateFloat(
-        initialValue = 0.75f,
-        targetValue = 1f,
+    val infiniteTransition = rememberInfiniteTransition(label = "pill_glow")
+    val glowAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.7f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
+            animation = tween(2200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "scale"
+        label = "glow_alpha"
     )
 
-    val statusColor = when (agentState) {
-        is AgentState.Idle -> VoidColor.Violet
-        is AgentState.Running -> VoidColor.Cyan
-        is AgentState.Done -> VoidColor.Green
-        is AgentState.Error -> VoidColor.Red
+    val statusScale by infiniteTransition.animateFloat(
+        initialValue = 0.8f,
+        targetValue = 1.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "status_scale"
+    )
+
+    val statusColor = when {
+        voiceState is VoiceState.Recording -> VoidColor.Red
+        voiceState is VoiceState.Speaking -> VoidColor.Cyan
+        agentState is AgentState.Running -> VoidColor.Cyan
+        agentState is AgentState.AwaitingConfirmation -> VoidColor.Amber
+        agentState is AgentState.Done -> VoidColor.Green
+        agentState is AgentState.Error -> VoidColor.Red
+        else -> VoidColor.Blue
     }
 
     Surface(
         modifier = modifier
-            .width(140.dp)
             .height(48.dp)
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { onClick() })
-            },
+            .widthIn(min = 136.dp)
+            .testTag("overlay_collapsed_pill")
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(999.dp),
-        color = VoidColor.Void900.copy(alpha = 0.95f),
-        tonalElevation = 0.dp
+        color = VoidColor.Void900.copy(alpha = 0.96f),
+        tonalElevation = 4.dp
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawRoundRect(
-                color = VoidColor.Violet.copy(alpha = glowAlpha),
-                style = Stroke(width = 1.dp.toPx()),
-                cornerRadius = CornerRadius(999.dp.toPx())
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .scale(statusScale),
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawCircle(color = statusColor)
-                }
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                drawRoundRect(
+                    color = statusColor.copy(alpha = glowAlpha),
+                    style = Stroke(width = 1.5.dp.toPx()),
+                    cornerRadius = CornerRadius(999.dp.toPx())
+                )
             }
 
-            Spacer(modifier = Modifier.width(8.dp))
+            Row(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .scale(statusScale)
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCircle(color = statusColor)
+                    }
+                }
 
-            Text(
-                text = "JARVIS",
-                style = TextStyle(
-                    fontFamily = FontFamily.Default,
-                    fontWeight = FontWeight(600),
-                    fontSize = 11.sp,
-                    letterSpacing = 4.sp,
-                    color = VoidColor.TextDisabled
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = TextStyle(
+                        fontFamily = CairoFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = VoidColor.TextPrimary
+                    )
                 )
-            )
+            }
         }
     }
 }
@@ -258,151 +255,177 @@ private fun ExpandedOverlay(
     voiceManager: VoiceManager?,
     commandText: String,
     onCommandTextChange: (String) -> Unit,
-    placeholderText: String,
     recentTasks: List<TaskNode>,
     suggestions: List<String> = emptyList(),
     onSend: () -> Unit,
     onSuggestionClick: (String) -> Unit = {},
     onVoicePressStart: () -> Unit,
     onVoicePressEnd: () -> Unit,
+    onConfirmPending: () -> Unit,
+    onCancelPending: () -> Unit,
     onCollapse: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val stepText = when (agentState) {
         is AgentState.Running -> agentState.step
+        is AgentState.AwaitingConfirmation -> agentState.summary
         is AgentState.Done -> agentState.result
         is AgentState.Error -> agentState.message
-        else -> ""
-    }
-
-    LaunchedEffect(agentState) {
-        if (agentState is AgentState.Done) {
-            delay(2000)
-            onCollapse()
-        } else if (agentState is AgentState.Error) {
-            delay(4000)
-            onCollapse()
-        }
+        is AgentState.Idle -> ""
     }
 
     Surface(
         modifier = modifier
+            .widthIn(max = 520.dp)
             .fillMaxWidth()
             .wrapContentHeight(),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        color = VoidColor.Void900,
-        tonalElevation = 0.dp
+        shape = RoundedCornerShape(20.dp),
+        color = VoidColor.Void900.copy(alpha = 0.97f),
+        border = BorderStroke(1.dp, VoidColor.BorderGlow),
+        tonalElevation = 8.dp
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(2.dp)
-                    .background(VoidColor.Violet)
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp)
-                    .background(VoidColor.Violet.copy(alpha = 0.2f))
-            )
-
-            Column(
-                modifier = Modifier.padding(16.dp)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusOrb(state = agentState)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "JARVIS",
-                            style = TextStyle(
-                                fontFamily = FontFamily.Default,
-                                fontWeight = FontWeight(600),
-                                fontSize = 12.sp,
-                                color = VoidColor.TextPrimary
-                            )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    StatusOrb(state = agentState, voiceState = voiceState)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = TextStyle(
+                            fontFamily = CairoFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = VoidColor.TextPrimary
                         )
+                    )
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (voiceState is VoiceState.Speaking) {
+                        TextButton(
+                            onClick = { voiceManager?.stopSpeaking() },
+                            modifier = Modifier.testTag("overlay_stop_speaking_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Stop,
+                                contentDescription = stringResource(R.string.stop_speaking),
+                                tint = VoidColor.Red,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.stop_speaking),
+                                color = VoidColor.Red,
+                                fontFamily = CairoFontFamily,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
 
-                    IconButton(onClick = onCollapse) {
+                    IconButton(
+                        onClick = onCollapse,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("overlay_collapse_button")
+                    ) {
                         Icon(
                             imageVector = Icons.Default.KeyboardArrowDown,
-                            contentDescription = "Collapse",
-                            tint = VoidColor.TextDisabled
+                            contentDescription = stringResource(R.string.back),
+                            tint = VoidColor.TextSecondary
                         )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-                StatusLine(state = agentState, stepText = stepText)
+            StatusLine(state = agentState, voiceState = voiceState, stepText = stepText)
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                DividerLine()
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                if (suggestions.isNotEmpty() && agentState is AgentState.Idle) {
-                    SuggestionChips(
-                        suggestions = suggestions,
-                        onSuggestionClick = onSuggestionClick
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
+            if (agentState is AgentState.AwaitingConfirmation) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = onConfirmPending,
+                        colors = ButtonDefaults.buttonColors(containerColor = VoidColor.Blue),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.confirm_execute), fontFamily = CairoFontFamily)
+                    }
+                    OutlinedButton(
+                        onClick = onCancelPending,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.cancel), fontFamily = CairoFontFamily, color = VoidColor.TextSecondary)
+                    }
                 }
+            }
 
-                InputRowWithVoice(
-                    commandText = commandText,
-                    onCommandTextChange = onCommandTextChange,
-                    placeholderText = if (commandText.isEmpty()) placeholderText else "",
-                    voiceState = voiceState,
-                    onVoicePressStart = onVoicePressStart,
-                    onVoicePressEnd = onVoicePressEnd,
-                    onSend = onSend
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = VoidColor.BorderSubtle)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (suggestions.isNotEmpty() && agentState is AgentState.Idle) {
+                SuggestionChips(
+                    suggestions = suggestions,
+                    onSuggestionClick = onSuggestionClick
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+            }
 
+            InputRowWithVoice(
+                commandText = commandText,
+                onCommandTextChange = onCommandTextChange,
+                placeholderText = stringResource(R.string.overlay_placeholder),
+                voiceState = voiceState,
+                onVoicePressStart = onVoicePressStart,
+                onVoicePressEnd = onVoicePressEnd,
+                onSend = onSend
+            )
+
+            if (recentTasks.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-
-                DividerLine()
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                TaskLogWidget(tasks = recentTasks.take(3))
+                HorizontalDivider(color = VoidColor.BorderSubtle)
+                Spacer(modifier = Modifier.height(8.dp))
+                TaskLogWidget(tasks = recentTasks.take(2))
             }
         }
     }
 }
 
 @Composable
-private fun StatusOrb(state: AgentState) {
+private fun StatusOrb(state: AgentState, voiceState: VoiceState) {
     val infiniteTransition = rememberInfiniteTransition(label = "orb")
-
     val scale by infiniteTransition.animateFloat(
-        initialValue = 0.7f,
-        targetValue = 1f,
+        initialValue = 0.75f,
+        targetValue = 1.05f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = FastOutSlowInEasing),
+            animation = tween(1400, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "orb_scale"
     )
 
-    val color = when (state) {
-        is AgentState.Idle -> VoidColor.Violet
-        is AgentState.Running -> VoidColor.Cyan
-        is AgentState.Done -> VoidColor.Green
-        is AgentState.Error -> VoidColor.Red
+    val color = when {
+        voiceState is VoiceState.Recording -> VoidColor.Red
+        voiceState is VoiceState.Speaking -> VoidColor.Cyan
+        state is AgentState.Idle -> VoidColor.Blue
+        state is AgentState.Running -> VoidColor.Cyan
+        state is AgentState.AwaitingConfirmation -> VoidColor.Amber
+        state is AgentState.Done -> VoidColor.Green
+        state is AgentState.Error -> VoidColor.Red
+        else -> VoidColor.Blue
     }
 
     Box(
         modifier = Modifier
-            .size(8.dp)
+            .size(10.dp)
             .scale(scale),
         contentAlignment = Alignment.Center
     ) {
@@ -413,49 +436,61 @@ private fun StatusOrb(state: AgentState) {
 }
 
 @Composable
-private fun StatusLine(state: AgentState, stepText: String) {
+private fun StatusLine(state: AgentState, voiceState: VoiceState, stepText: String) {
     val cursorAlpha by rememberInfiniteTransition(label = "cursor").animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1000, easing = LinearEasing),
+            animation = tween(900, easing = LinearEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "cursor_alpha"
     )
 
-    val textColor = when (state) {
-        is AgentState.Idle -> VoidColor.TextDisabled
-        is AgentState.Running -> VoidColor.Cyan
-        is AgentState.Done -> VoidColor.Green
-        is AgentState.Error -> VoidColor.Red
+    val textColor = when {
+        voiceState is VoiceState.Recording -> VoidColor.Red
+        voiceState is VoiceState.Speaking -> VoidColor.Cyan
+        state is AgentState.Idle -> VoidColor.TextSecondary
+        state is AgentState.Running -> VoidColor.Cyan
+        state is AgentState.AwaitingConfirmation -> VoidColor.Amber
+        state is AgentState.Done -> VoidColor.Green
+        state is AgentState.Error -> VoidColor.Red
+        else -> VoidColor.TextSecondary
+    }
+
+    val statusText = when {
+        voiceState is VoiceState.Recording -> stringResource(R.string.voice_listening)
+        voiceState is VoiceState.Speaking -> stringResource(R.string.voice_speaking, voiceState.providerName)
+        voiceState is VoiceState.Error -> voiceState.message
+        state is AgentState.Idle -> stringResource(R.string.overlay_ready)
+        state is AgentState.Running -> stepText
+        state is AgentState.AwaitingConfirmation -> stepText
+        state is AgentState.Done -> stepText
+        state is AgentState.Error -> stepText
+        else -> ""
     }
 
     Row(
-        modifier = Modifier.height(28.dp),
+        modifier = Modifier.heightIn(min = 24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = when (state) {
-                is AgentState.Idle -> "_ ready for command"
-                is AgentState.Running -> "◉ $stepText"
-                is AgentState.Done -> "✓ done in ${stepText}"
-                is AgentState.Error -> "✗ $stepText"
-                else -> ""
-            },
+            text = statusText,
             style = TextStyle(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
+                fontFamily = CairoFontFamily,
+                fontSize = 13.sp,
                 color = textColor
-            )
+            ),
+            maxLines = 3
         )
 
-        if (state is AgentState.Idle) {
+        if (state is AgentState.Idle && voiceState is VoiceState.Idle) {
+            Spacer(modifier = Modifier.width(4.dp))
             Box(
                 modifier = Modifier
-                    .width(1.dp)
-                    .height(12.dp)
-                    .background(VoidColor.TextDisabled.copy(alpha = cursorAlpha))
+                    .width(2.dp)
+                    .height(14.dp)
+                    .background(VoidColor.Cyan.copy(alpha = cursorAlpha))
             )
         }
     }
@@ -475,13 +510,9 @@ private fun InputRowWithVoice(
     val isTranscribing = voiceState is VoiceState.Transcribing
 
     val scale by animateFloatAsState(
-        targetValue = if (isRecording) 1.15f else 1f,
-        animationSpec = spring(stiffness = 400f, dampingRatio = 0.5f)
-    )
-
-    val glowAlpha by animateFloatAsState(
-        targetValue = if (isRecording) 0.6f else 0f,
-        animationSpec = tween(200)
+        targetValue = if (isRecording) 1.12f else 1f,
+        animationSpec = spring(stiffness = 400f, dampingRatio = 0.55f),
+        label = "mic_scale"
     )
 
     val bgColor by animateColorAsState(
@@ -490,20 +521,21 @@ private fun InputRowWithVoice(
             isTranscribing -> VoidColor.Amber
             else -> VoidColor.Void700
         },
-        animationSpec = tween(200)
+        animationSpec = tween(200),
+        label = "mic_bg"
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp),
+            .heightIn(min = 52.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Voice button
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .scale(scale)
+                .testTag("overlay_mic_button")
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onPress = {
@@ -515,60 +547,39 @@ private fun InputRowWithVoice(
                 },
             contentAlignment = Alignment.Center
         ) {
-            if (glowAlpha > 0f) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .background(
-                            color = VoidColor.Red.copy(alpha = glowAlpha * 0.3f),
-                            shape = CircleShape
-                        )
-                )
-            }
-
             Surface(
                 shape = CircleShape,
                 color = bgColor,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.size(42.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Mic,
-                        contentDescription = "Voice input",
+                        contentDescription = stringResource(R.string.voice_hold_to_talk),
                         tint = Color.White,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = "›",
-            style = TextStyle(
-                fontFamily = FontFamily.Monospace,
-                fontSize = 18.sp,
-                color = VoidColor.Violet
-            )
-        )
 
         Spacer(modifier = Modifier.width(8.dp))
 
         BasicTextField(
             value = commandText,
             onValueChange = onCommandTextChange,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .background(VoidColor.Void800, RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .testTag("overlay_command_input"),
             textStyle = TextStyle(
-                fontFamily = FontFamily.Monospace,
+                fontFamily = CairoFontFamily,
                 fontSize = 14.sp,
                 color = VoidColor.TextPrimary
             ),
+            cursorBrush = SolidColor(VoidColor.Cyan),
             keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrect = false,
                 keyboardType = KeyboardType.Text,
                 imeAction = ImeAction.Send
             ),
@@ -579,9 +590,9 @@ private fun InputRowWithVoice(
                         Text(
                             text = placeholderText,
                             style = TextStyle(
-                                fontFamily = FontFamily.Monospace,
+                                fontFamily = CairoFontFamily,
                                 fontSize = 14.sp,
-                                color = VoidColor.TextDisabled.copy(alpha = 0.5f)
+                                color = VoidColor.TextDisabled
                             )
                         )
                     }
@@ -592,20 +603,22 @@ private fun InputRowWithVoice(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        val sendButtonColor = if (commandText.isEmpty()) VoidColor.Void700 else VoidColor.Violet
+        val sendButtonColor = if (commandText.isBlank()) VoidColor.Void700 else VoidColor.Blue
 
         Surface(
-            modifier = Modifier.size(36.dp),
-            shape = RoundedCornerShape(8.dp),
+            modifier = Modifier
+                .size(48.dp)
+                .testTag("overlay_send_button"),
+            shape = RoundedCornerShape(12.dp),
             color = sendButtonColor,
             onClick = onSend
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowUp,
-                    contentDescription = "Send",
+                    imageVector = Icons.AutoMirrored.Filled.Send,
+                    contentDescription = stringResource(R.string.send),
                     tint = Color.White,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -613,64 +626,52 @@ private fun InputRowWithVoice(
 }
 
 @Composable
-private fun DividerLine() {
-    Divider(
-        modifier = Modifier.fillMaxWidth(),
-        thickness = 1.dp,
-        color = VoidColor.Void600
-    )
-}
-
-@Composable
 private fun TaskLogWidget(tasks: List<TaskNode>) {
-    Column(modifier = Modifier.heightIn(max = 80.dp)) {
+    Column {
         tasks.forEachIndexed { index, task ->
             var visible by remember { mutableStateOf(false) }
 
-            LaunchedEffect(Unit) {
-                delay((index * 80).toLong())
+            LaunchedEffect(task.id) {
+                delay((index * 60).toLong())
                 visible = true
             }
 
             AnimatedVisibility(
                 visible = visible,
-                enter = slideInVertically { -24 } + fadeIn()
+                enter = slideInVertically { -16 } + fadeIn()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(32.dp)
-                        .padding(horizontal = 16.dp),
+                        .padding(vertical = 4.dp, horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val isFailed = task.result.contains("error", ignoreCase = true) ||
+                        task.result.contains("failed", ignoreCase = true)
                     Box(
                         modifier = Modifier
                             .size(6.dp)
                             .background(
-                                color = if (task.result.contains("Error") || task.result.contains("Failed"))
-                                    VoidColor.Red else VoidColor.Green,
-                                shape = RoundedCornerShape(3.dp)
+                                color = if (isFailed) VoidColor.Red else VoidColor.Green,
+                                shape = CircleShape
                             )
                     )
-
                     Spacer(modifier = Modifier.width(8.dp))
-
                     Text(
                         text = task.command,
                         style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            color = VoidColor.TextDisabled
+                            fontFamily = CairoFontFamily,
+                            fontSize = 12.sp,
+                            color = VoidColor.TextSecondary
                         ),
-                        maxLines = 1
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
                     )
-
-                    Spacer(modifier = Modifier.weight(1f))
-
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = formatRelativeTime(task.timestamp),
                         style = TextStyle(
-                            fontFamily = FontFamily.Default,
+                            fontFamily = JetBrainsMonoFamily,
                             fontSize = 10.sp,
                             color = VoidColor.TextDisabled
                         )
@@ -681,11 +682,12 @@ private fun TaskLogWidget(tasks: List<TaskNode>) {
     }
 }
 
+@Composable
 private fun formatRelativeTime(timestamp: Long): String {
-    val diff = System.currentTimeMillis() - timestamp
+    val diff = (System.currentTimeMillis() - timestamp).coerceAtLeast(0L)
     val minutes = diff / 60000
     return when {
-        minutes < 1 -> "now"
+        minutes < 1 -> stringResource(R.string.now)
         minutes < 60 -> "${minutes}m"
         else -> "${minutes / 60}h"
     }
@@ -700,41 +702,25 @@ private fun SuggestionChips(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        suggestions.forEachIndexed { index, suggestion ->
-            var visible by remember { mutableStateOf(false) }
-
-            LaunchedEffect(Unit) {
-                delay(index * 60L)
-                visible = true
-            }
-
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(animationSpec = tween(200)) + 
-                        slideInHorizontally(
-                            initialOffsetX = { -it },
-                            animationSpec = tween(200)
-                        )
+        suggestions.take(3).forEach { suggestion ->
+            Surface(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable { onSuggestionClick(suggestion) },
+                shape = RoundedCornerShape(16.dp),
+                color = VoidColor.Void700,
+                border = BorderStroke(1.dp, VoidColor.BorderSubtle)
             ) {
-                Surface(
-                    modifier = Modifier
-                        .clickable { onSuggestionClick(suggestion) },
-                    shape = RoundedCornerShape(16.dp),
-                    color = VoidColor.Void700
-                ) {
-                    Text(
-                        text = suggestion,
-                        style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 11.sp,
-                            color = VoidColor.TextSecondary
-                        ),
-                        modifier = Modifier.padding(
-                            horizontal = 12.dp,
-                            vertical = 6.dp
-                        )
-                    )
-                }
+                Text(
+                    text = suggestion,
+                    maxLines = 1,
+                    style = TextStyle(
+                        fontFamily = CairoFontFamily,
+                        fontSize = 11.sp,
+                        color = VoidColor.TextSecondary
+                    ),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
             }
         }
     }

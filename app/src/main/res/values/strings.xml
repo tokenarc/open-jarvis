@@ -1,44 +1,159 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Open Jarvis</string>
-    <string name="accessibility_description">Open Jarvis uses accessibility to control your apps and perform actions on your device. This service is required for the AI agent to tap, type, and navigate apps.</string>
+    <string name="app_tagline">Your Arabic-first intelligent assistant</string>
+    <string name="app_badge">ARABIC AI AGENT</string>
+    <string name="accessibility_description">Open Jarvis uses accessibility to inspect visible UI elements and perform requested actions on your device.</string>
     <string name="accessibility_service_label">Open Jarvis</string>
+
+    <!-- Notifications -->
     <string name="notification_channel_name">Jarvis Assistant</string>
     <string name="notification_channel_description">Shows when Jarvis is active and listening for commands</string>
     <string name="notification_title">Open Jarvis Active</string>
-    <string name="notification_text">Tap to give a command</string>
-    <string name="permission_required">Permission Required</string>
+    <string name="notification_text">Tap to open the Arabic AI assistant</string>
+
+    <!-- Permissions -->
+    <string name="permission_required">Permissions Setup</string>
     <string name="enable_accessibility">Enable Accessibility Service</string>
-    <string name="enable_overlay">Enable Overlay Permission</string>
+    <string name="enable_overlay">Enable Floating Overlay</string>
+    <string name="enable_microphone">Grant Microphone Permission</string>
+    <string name="enable_notifications">Enable Notification Access</string>
     <string name="grant_permissions">Grant Permissions</string>
-    <string name="permissions_explained">Open Jarvis needs accessibility permissions to control apps and overlay permission to show the command button.</string>
+    <string name="permissions_explained">Open Jarvis uses Accessibility to control apps when requested, Overlay for the floating assistant, and Microphone for Arabic &amp; English speech recognition.</string>
+    <string name="continue_to_assistant">Continue to Assistant</string>
+    <string name="mic_permission_rationale">Microphone access is required so Jarvis can hear your Egyptian Arabic and English voice commands.</string>
+    <string name="mic_permission_denied">Microphone permission denied. You can still type or grant it in Settings.</string>
+    <string name="permission_granted">Granted</string>
+    <string name="permission_tap_to_enable">Not enabled · Tap to open settings</string>
+
+    <!-- Navigation & Status -->
+    <string name="nav_assistant">Assistant</string>
+    <string name="nav_memory">Memory</string>
+    <string name="nav_settings">Settings</string>
     <string name="jarvis_active">Jarvis is active</string>
+    <string name="system_active">System Ready</string>
+    <string name="accessibility_on">Control Ready</string>
+    <string name="accessibility_off">Control Off</string>
+    <string name="status_connected">AI Configured</string>
+    <string name="status_unconfigured">Configure AI/Backend</string>
+    <string name="tts_fish_active">Fish Audio</string>
+    <string name="tts_android_fallback">Android TTS Fallback</string>
+    <string name="start_floating_pill">Floating Assistant</string>
+
+    <!-- Conversation & Voice UI -->
+    <string name="conversation_empty_title">Ahlan! How can I help today?</string>
+    <string name="conversation_empty_subtitle">Speak in Egyptian Arabic or English, or pick a quick starter below.</string>
+    <string name="voice_listening">Listening…</string>
+    <string name="voice_processing">Thinking…</string>
+    <string name="voice_speaking">Speaking (%1$s)…</string>
+    <string name="voice_ready_edit">Recognized text — edit if needed or send:</string>
+    <string name="voice_hold_to_talk">Hold to Talk</string>
+    <string name="voice_tap_to_talk">Tap to Talk</string>
+    <string name="voice_tap_to_stop">Tap to Stop</string>
+    <string name="stop_speaking">Stop Speaking</string>
+    <string name="command_hint">Ask anything or give a command…</string>
+    <string name="send">Send</string>
+    <string name="clear">Clear</string>
+    <string name="confirm_action_title">Confirmation Required</string>
+    <string name="confirm_execute">Confirm &amp; Run</string>
+    <string name="cancel">Cancel</string>
+    <string name="starter_1">Good morning, what can you help me with today?</string>
+    <string name="starter_2">Open YouTube and search for Egyptian podcasts</string>
+    <string name="starter_3">Summarize the main points of my screen</string>
+
+    <!-- Memory & Stats -->
     <string name="recent_tasks">Recent Tasks</string>
+    <string name="quick_apps">Quick Apps</string>
+    <string name="memory_insights">Memory Insights</string>
+    <string name="conversation_memory">Conversation History</string>
+    <string name="saved_preferences">Saved User Preferences</string>
+    <string name="no_recent_tasks">No tasks yet</string>
+    <string name="no_conversation_history">No saved messages yet.</string>
+    <string name="no_saved_preferences">No preferences saved yet.</string>
+    <string name="clear_chat_history">Clear Chat History</string>
+    <string name="clear_all_memory">Clear All Memory</string>
+    <string name="clear_memory_confirm">Delete all saved conversations, preferences, and task patterns?</string>
+    <string name="memory_cleared">Memory cleared</string>
+    <string name="tasks_done">Tasks</string>
+    <string name="apps_used">Apps</string>
+    <string name="patterns">Patterns</string>
+    <string name="top_app">Top App</string>
+    <string name="contact">Contact</string>
+    <string name="provider">Provider</string>
+    <string name="done">Done</string>
+    <string name="failed">Failed</string>
+    <string name="idle">Idle</string>
+    <string name="now">now</string>
+
+    <!-- Settings -->
     <string name="settings">Settings</string>
+    <string name="back">Back</string>
+    <string name="section_language">APP LANGUAGE &amp; RTL</string>
+    <string name="ui_language">Interface Language</string>
+    <string name="lang_arabic_egypt">العربية (مصر - RTL)</string>
+    <string name="lang_english">English (LTR)</string>
+    <string name="section_backend">SECURE BACKEND PROXY</string>
+    <string name="backend_url">Backend Base URL</string>
+    <string name="backend_url_hint">https://your-server.example.com</string>
+    <string name="client_auth_token">Client Access Token</string>
+    <string name="backend_help">Recommended: keeps Fish Audio and LLM API keys on your server instead of inside the APK.</string>
+    <string name="section_ai_provider">AI BRAIN &amp; SYSTEM PROMPT</string>
     <string name="llm_provider">LLM Provider</string>
     <string name="base_url">Base URL</string>
     <string name="api_key">API Key</string>
     <string name="model_name">Model Name</string>
-    <string name="voice_input">Voice Input</string>
-    <string name="coming_soon">Coming in M2</string>
-    <string name="about">About</string>
-    <string name="github_link">View on GitHub</string>
-    <string name="command_hint">Type a command (e.g., "open WhatsApp")</string>
-    <string name="send">Send</string>
-    <string name="idle">Idle</string>
-    <string name="running">Running</string>
-    <string name="done">Done</string>
-    <string name="error">Error</string>
-    <string name="select_provider">Select Provider</string>
-    <string name="custom">Custom</string>
-    <string name="groq">Groq</string>
-    <string name="gemini">Google Gemini</string>
-    <string name="openrouter">OpenRouter</string>
-    <string name="anthropic">Anthropic Claude</string>
-    <string name="openai">OpenAI</string>
-    <string name="ollama">Ollama (Local)</string>
-    <string name="no_recent_tasks">No recent tasks</string>
-    <string name="app_opened">Opened %1$s</string>
-    <string name="task_completed">Task completed</string>
-    <string name="task_failed">Task failed: %1$s</string>
+    <string name="system_prompt_label">Agent System Prompt</string>
+    <string name="reset_system_prompt">Reset Default</string>
+    <string name="save_settings">Save Settings</string>
+    <string name="test_connection">Save &amp; Test AI Connection</string>
+    <string name="connection_ok">Connected · %1$dms</string>
+    <string name="connection_failed">Connection failed: %1$s</string>
+    <string name="section_fish_audio">FISH AUDIO TTS &amp; VOICE OUTPUT</string>
+    <string name="voice_assistant">Voice Assistant</string>
+    <string name="voice_assistant_sub">Enable microphone speech input</string>
+    <string name="speak_results">Speak Replies Aloud</string>
+    <string name="speak_results_sub">Auto-read Jarvis replies using active TTS</string>
+    <string name="tts_provider_label">Primary TTS Engine</string>
+    <string name="tts_provider_fish">Fish Audio (Primary)</string>
+    <string name="tts_provider_android">Android TTS (Fallback)</string>
+    <string name="fish_voice_id">Fish Audio Voice ID (reference_id)</string>
+    <string name="fish_voice_name">Selected Voice</string>
+    <string name="fish_model_label">Fish Audio Model</string>
+    <string name="fish_direct_token">Direct Fish API Token (Optional Dev Only)</string>
+    <string name="load_arabic_voices">Load Arabic Voices</string>
+    <string name="loading_voices">Loading voices…</string>
+    <string name="voices_loaded">Loaded %1$d voices</string>
+    <string name="streaming_audio">Streaming PCM Playback</string>
+    <string name="streaming_audio_sub">Low-latency AudioTrack streaming (off = buffered MP3)</string>
+    <string name="speech_speed">Speed: %1$.2fx</string>
+    <string name="speech_volume">Volume Boost: %1$+.0f dB</string>
+    <string name="test_arabic_voice">Test Egyptian Arabic Voice</string>
+    <string name="fish_test_sample">أهلاً بيك يا فندم، أنا جارفيس المساعد الشخصي بتاعك. تحب نعمل إيه النهارده؟</string>
+    <string name="voice_test_ok">Playback finished (%1$dms)</string>
+    <string name="voice_test_failed">Voice test failed: %1$s</string>
+    <string name="section_stt">SPEECH RECOGNITION (STT)</string>
+    <string name="stt_language_label">Recognition Language</string>
+    <string name="stt_mode_label">Input Mode</string>
+    <string name="stt_mode_ptt">Push to Talk</string>
+    <string name="stt_mode_vad">Tap / Auto-VAD</string>
+    <string name="stt_mode_ptt_sub">Hold mic to speak, release to review</string>
+    <string name="stt_mode_vad_sub">Tap mic to listen until pause</string>
+    <string name="section_permissions">PERMISSIONS</string>
+    <string name="section_memory">MEMORY &amp; PRIVACY</string>
+    <string name="section_about">ABOUT</string>
+    <string name="about_version">Version</string>
+    <string name="about_target">Target Device</string>
+    <string name="saved_toast">✓ Saved</string>
+
+    <!-- Overlay & Onboarding -->
+    <string name="overlay_ready">_ ready for your command</string>
+    <string name="overlay_placeholder">Ask Jarvis…</string>
+    <string name="onboarding_welcome_title">OPEN JARVIS</string>
+    <string name="onboarding_welcome_subtitle">Your Arabic-First AI Voice Agent</string>
+    <string name="onboarding_welcome_body">Natural Egyptian Arabic conversations, Fish Audio voice, and safe Android control.</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_back">Back</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="onboarding_start">Start Using Jarvis</string>
 </resources>

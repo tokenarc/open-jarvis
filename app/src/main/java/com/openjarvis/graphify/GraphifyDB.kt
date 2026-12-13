@@ -7,8 +7,8 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.openjarvis.graphify.nodes.*
-import com.openjarvis.intelligence.AppIntelligenceEntity
 import com.openjarvis.intelligence.AppIntelligenceDao
+import com.openjarvis.intelligence.AppIntelligenceEntity
 
 @Database(
     entities = [
@@ -18,9 +18,11 @@ import com.openjarvis.intelligence.AppIntelligenceDao
         PatternNode::class,
         ProviderNode::class,
         EdgeEntity::class,
-        AppIntelligenceEntity::class
+        AppIntelligenceEntity::class,
+        ConversationMessageEntity::class,
+        UserPreferenceEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class GraphifyDB : RoomDatabase() {
@@ -31,14 +33,16 @@ abstract class GraphifyDB : RoomDatabase() {
     abstract fun providerNodeDao(): ProviderNodeDao
     abstract fun edgeDao(): EdgeDao
     abstract fun appIntelligenceDao(): AppIntelligenceDao
-    
+    abstract fun conversationMemoryDao(): ConversationMemoryDao
+
     companion object {
         @Volatile
         private var INSTANCE: GraphifyDB? = null
-        
+
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("""
+                db.execSQL(
+                    """
                     CREATE TABLE IF NOT EXISTS app_intelligence (
                         packageName TEXT PRIMARY KEY NOT NULL,
                         appName TEXT NOT NULL,
@@ -49,13 +53,39 @@ abstract class GraphifyDB : RoomDatabase() {
                         isAIApp INTEGER NOT NULL DEFAULT 0,
                         aiMeta TEXT
                     )
-                """.trimIndent())
-                
+                    """.trimIndent()
+                )
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_app_intel_category ON app_intelligence(category)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_app_intel_ai ON app_intelligence(isAIApp)")
             }
         }
-        
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS conversation_messages (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        role TEXT NOT NULL,
+                        content TEXT NOT NULL,
+                        actionsSummary TEXT NOT NULL DEFAULT '',
+                        status TEXT NOT NULL DEFAULT 'done',
+                        timestamp INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS user_preferences (
+                        prefKey TEXT PRIMARY KEY NOT NULL,
+                        prefValue TEXT NOT NULL,
+                        updatedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getInstance(context: Context): GraphifyDB {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -63,13 +93,14 @@ abstract class GraphifyDB : RoomDatabase() {
                     GraphifyDB::class.java,
                     "graphify.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance
             }
         }
-        
+
         fun resetForTesting() {
             INSTANCE = null
         }
